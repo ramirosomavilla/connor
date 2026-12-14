@@ -1,7 +1,7 @@
 # Connor
 
-Talk to your coding agent hands-free. The `connor` command listens on the mic, cuts each phrase when you
-pause, transcribes it **locally** with whisper.cpp, sends it to the agent running in the current
+Talk to your coding agent hands-free. The `connor` command keeps the mic open, cuts each phrase when
+you pause (keeping a moment of audio before and after, so first and last words are not clipped), transcribes it **locally** with whisper.cpp, sends it to the agent running in the current
 folder, and reads the reply aloud. Then it listens again.
 
 Works with **Claude Code**, **OpenAI Codex CLI**, **Gemini CLI**, or **any command** that reads a
@@ -80,7 +80,7 @@ current reading. State lives in `~/.local/state/connor/sessions/<session_id>`.
 | `CONNOR_MODEL` | `~/.local/share/connor/models/ggml-large-v3-turbo-q5_0.bin` | whisper model |
 | `CONNOR_LANG` | `auto` | transcription language |
 | `CONNOR_SILENCE` | `1.5` | seconds of silence that end a phrase |
-| `CONNOR_THRESHOLD` | `3%` | mic level that counts as voice |
+| `CONNOR_THRESHOLD` | `1%` | minimum mic level that counts as voice (the bar also rises with the room's noise) |
 | `CONNOR_TTS` | macOS `say`, else `espeak-ng` | any TTS command that reads text on stdin |
 | `CONNOR_VOICE_ES` / `_EN` | `Paulina` / `Samantha` | macOS voices, picked by detected language |
 | `CONNOR_RATE` | `200` | words per minute |

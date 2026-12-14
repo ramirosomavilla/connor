@@ -75,6 +75,8 @@ def converse(args):
     agent.permission_handler = permission_prompt(inputs, lang)
     voice = speech.Speaker()
     agent.on_narration = voice.aside
+    if sys.stdout.isatty():
+        print("\033[H\033[2J\033[3J", end="", flush=True)      # start on a clean screen
     print(f"{BOLD}connor{RST} · {command or args.agent} · {getattr(agent, 'cwd', os.getcwd())}\n"
           f"Talk or type whenever you want. \"pause\" to pause the mic, \"stop listening\" to quit, Ctrl+C to cut.\n")
     reading = None
