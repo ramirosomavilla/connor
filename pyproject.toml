@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "agent-voice"
+name = "ralphi-coworker"
 version = "0.1.0"
 description = "Talk to Claude Code, Codex, Gemini CLI or any agent hands-free: local speech-to-text, replies read aloud."
 readme = "README.md"

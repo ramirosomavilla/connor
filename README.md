@@ -1,6 +1,6 @@
-# agent-voice
+# ralphi-coworker
 
-Talk to your coding agent hands-free. `agent-voice` listens on the mic, cuts each phrase when you
+Talk to your coding agent hands-free. The `agent-voice` command listens on the mic, cuts each phrase when you
 pause, transcribes it **locally** with whisper.cpp, sends it to the agent running in the current
 folder, and reads the reply aloud. Then it listens again.
 
@@ -11,7 +11,7 @@ prompt on stdin and prints a reply.
 
 ```sh
 brew install sox whisper-cpp          # Linux: apt install sox espeak-ng, build whisper.cpp
-pipx install git+https://github.com/<owner>/agent-voice
+pipx install git+https://github.com/ramirosomavilla/ralphi-coworker
 
 # speech-to-text model (~550 MB, multilingual)
 mkdir -p ~/.local/share/agent-voice/models
