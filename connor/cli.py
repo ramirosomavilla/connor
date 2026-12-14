@@ -5,11 +5,15 @@ sends it to the agent in the current folder, reads the reply aloud, and listens 
 You can also type (or paste commands and links) at any time. Say "pausa"/"pause" to stop the mic
 until Enter; "terminar"/"stop listening" to quit. Claude Code's permission prompts are asked aloud:
 answer yes, no or always, by voice or keyboard. Ask it to go back to an earlier session by topic.
+While it talks or works, say "Connor" to make it stop talking and listen, or "Connor, pará" /
+"Connor, stop" (or type "stop") to also stop what the agent is doing.
 """
 import argparse
 import os
 import re
 import sys
+import threading
+import time
 
 from . import awake, bootstrap, listen, speech, ui
 from .inputs import Inputs
@@ -30,9 +34,16 @@ ASK = {"es": ("Claude quiere usar {tool}: {what}. ¿Lo permito? Decí sí, no, o
               "Claude wants to use {tool}. Allow it? Say yes, no, or always.")}
 
 
-def permission_prompt(inputs, lang):
+def permission_prompt(inputs, lang, state):
     """Ask the user (voice or keyboard) whether Claude may run a tool."""
     def handler(req):
+        state["asking"] = True
+        try:
+            return _ask(req)
+        finally:
+            state["asking"] = False
+
+    def _ask(req):
         tool = req.get("display_name") or req.get("tool_name") or "a tool"
         inp = req.get("input") or {}
         detail = inp.get("command") or inp.get("file_path") or inp.get("url") or inp.get("pattern") or ""
@@ -56,6 +67,22 @@ def permission_prompt(inputs, lang):
     return handler
 
 
+def keep_company(state, voice, lang):
+    """During a long turn with nothing said, drop a short "still on it" now and then (fewer as it goes)."""
+    quiet_since, said = time.time(), 0
+    while True:
+        time.sleep(1)
+        if not state["busy"] or state["asking"] or voice.busy():
+            quiet_since = time.time()
+            if not state["busy"]:
+                said = 0
+            continue
+        if said < 3 and time.time() - quiet_since > 20 + 15 * said:
+            voice.still(lang[0])
+            said += 1
+            quiet_since = time.time()
+
+
 def converse(args):
     bootstrap.ensure_ready()
 
@@ -72,13 +99,32 @@ def converse(args):
     awake.keep_awake()
     inputs = Inputs()
     lang = ["es" if listen.LANG == "es" else "en"]       # language of the last thing the user said
-    agent.permission_handler = permission_prompt(inputs, lang)
+    state = {"busy": False, "asking": False}
+    agent.permission_handler = permission_prompt(inputs, lang, state)
     voice = speech.Speaker()
     agent.on_narration = voice.aside
+
+    def on_wake(cmd, rest):
+        speech.stop()
+        if cmd == "stop":
+            if state["busy"] and not state["asking"]:
+                if agent.interrupt():
+                    ui.status.set("stopping")
+                else:
+                    ui.status.print(f"{DIM}this agent cannot be stopped mid-turn{RST}")
+        elif cmd == "say":
+            if state["busy"]:
+                ui.status.print(f"{DIM}↳ next: {rest}{RST}")
+            inputs.inject(rest)
+
+    inputs.on_wake = on_wake
+    inputs.watch(True)
+    threading.Thread(target=keep_company, args=(state, voice, lang), daemon=True).start()
     if sys.stdout.isatty():
         print("\033[H\033[2J\033[3J", end="", flush=True)      # start on a clean screen
     print(f"{BOLD}connor{RST} · {command or args.agent} · {getattr(agent, 'cwd', os.getcwd())}\n"
-          f"Talk or type whenever you want. \"pause\" to pause the mic, \"stop listening\" to quit, Ctrl+C to cut.\n")
+          f"Talk or type whenever you want. \"pause\" to pause the mic, \"stop listening\" to quit, Ctrl+C to cut.\n"
+          f"While it talks or works: \"Connor\" to interrupt, \"Connor, pará\" (or type stop) to stop the agent.\n")
     reading = None
     try:
         while True:
@@ -95,13 +141,17 @@ def converse(args):
                 continue
             if kind == "voice":
                 voice.ack(lang[0])
-            reply = agent.ask(text)
-            if agent.switch_to:
-                voice.reply(reply, wait=True)
-                target = agent.switch_to
-                ui.status.print(f"{DIM}↪ switching to session {target}…{RST}")
-                reply = agent.switch(target)
-                ui.status.print(f"{DIM}↪ now in session {target} · {agent.cwd}{RST}")
+            state["busy"] = True
+            try:
+                reply = agent.ask(text)
+                if agent.switch_to:
+                    voice.reply(reply, wait=True)
+                    target = agent.switch_to
+                    ui.status.print(f"{DIM}↪ switching to session {target}…{RST}")
+                    reply = agent.switch(target)
+                    ui.status.print(f"{DIM}↪ now in session {target} · {agent.cwd}{RST}")
+            finally:
+                state["busy"] = False
             reading = voice.reply(reply)
     except KeyboardInterrupt:
         pass

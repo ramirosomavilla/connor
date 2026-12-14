@@ -2,6 +2,7 @@ import json
 import os
 import re
 import subprocess
+import threading
 import uuid
 
 from .. import sessions, ui
@@ -36,6 +37,8 @@ class ClaudeAgent(Agent):
     def __init__(self, cwd=None, **kw):
         super().__init__(**kw)
         self.cwd = cwd or os.getcwd()
+        self._wlock = threading.Lock()      # interrupt() writes from another thread
+        self.interrupted = False
         if self.session:
             self.session = sessions.resolve(self.session) or self.session
             self.cwd = sessions.cwd_of(self.session) or self.cwd
@@ -59,8 +62,16 @@ class ClaudeAgent(Agent):
                                   cwd=self.cwd, env=env)
 
     def _send(self, obj):
-        self.p.stdin.write(json.dumps(obj) + "\n")
-        self.p.stdin.flush()
+        with self._wlock:
+            self.p.stdin.write(json.dumps(obj) + "\n")
+            self.p.stdin.flush()
+
+    def interrupt(self):
+        """Stop the running turn (like Esc in Claude Code); the session stays open."""
+        self.interrupted = True
+        self._send({"type": "control_request", "request_id": f"connor-stop-{uuid.uuid4().hex[:8]}",
+                    "request": {"subtype": "interrupt"}})
+        return True
 
     def _control(self, ev):
         req = ev.get("request") or {}
@@ -80,6 +91,7 @@ class ClaudeAgent(Agent):
                     "response": {"subtype": "success", "request_id": rid, "response": answer}})
 
     def ask(self, text):
+        self.interrupted = False
         self._send({"type": "user", "message": {"role": "user", "content": text}})
         turn = ui.Turn(self.cwd)
         pending = None          # text not yet followed by a tool call: narration, or the final reply
@@ -114,6 +126,9 @@ class ClaudeAgent(Agent):
                         if isinstance(block, dict) and block.get("type") == "tool_result":
                             turn.tool_end(block.get("tool_use_id"), not block.get("is_error"), block.get("content"))
                 elif kind == "result":
+                    if self.interrupted:
+                        turn.stopped = True
+                        return ""
                     reply = ev.get("result") or ""
                     m = SWITCH.search(reply)
                     if m:

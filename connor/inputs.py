@@ -5,7 +5,13 @@ dropped while Connor talks or works) and a transcriber thread turns them into te
 again during a transcription loses nothing. A keyboard thread reads typed lines (paste commands
 or links). next() returns whichever comes first. Typing while a
 reply is being read aloud cuts the reading; an empty Enter just cuts it.
+
+While Connor talks or the agent works, the mic is in watch mode: only phrases that call Connor by
+name count ("Connor" -> stop talking and listen; "Connor, pará" -> also stop the agent's turn;
+"Connor, <something>" -> stop talking and take <something> as the next message). Phrases that
+match what Connor itself is saying are its own echo and are ignored.
 """
+import re
 import os
 import queue
 import tempfile
@@ -21,6 +27,37 @@ except ImportError:
 
 YEL, DIM, RST = "\033[33m", "\033[2m", "\033[0m"
 
+WAKE = re.compile(r"\b[ck]h?o+n+n?o+r+s?\b", re.I)                   # whisper spells it Connor/Conor/Konor
+STOP = re.compile(r"^(par[aá]|parar|para ya|fren[aá]|frenar|stop|basta|cancel[aá]|cancelar|alto|"
+                  r"deten\w*|cort[aá]|abort\w*|halt)\b", re.I)
+HUSH = re.compile(r"^(call[aá]te|silencio|esper[aá]|escuch[aá]me|wait|hold on|listen|shh+)\b", re.I)
+TYPED_STOP = re.compile(r"^\s*(/stop|stop|par[aá]|fren[aá])\s*$", re.I)
+
+
+def wake_command(text):
+    """('stop' | 'hush' | 'say', rest) if the phrase calls Connor by name, else None."""
+    m = WAKE.search(text)
+    if not m:
+        return None
+    rest = text[m.end():].strip(" ,.!?¡¿…:;-").strip()
+    if not rest or HUSH.match(rest):
+        return "hush", ""
+    if STOP.match(rest):
+        return "stop", ""
+    return "say", rest[0].upper() + rest[1:]
+
+
+def _words(text):
+    return [w for w in re.findall(r"\w+", text.lower()) if len(w) > 2]
+
+
+def is_echo(heard, spoken):
+    """True if most of what the mic heard is in what Connor is saying (its own voice)."""
+    heard_words, spoken_words = _words(heard), set(_words(spoken))
+    if not heard_words or not spoken_words:
+        return False
+    return sum(w in spoken_words for w in heard_words) / len(heard_words) >= 0.6
+
 
 class Inputs:
     def __init__(self):
@@ -32,10 +69,14 @@ class Inputs:
         self._phrases = queue.Queue()
         self._pending = 0        # phrases heard but not transcribed yet
         self._hearing = False    # a phrase is being recorded right now
+        self._watching = threading.Event()   # Connor talks or the agent works: listen for its name only
+        self._wake_phrases = queue.Queue()
+        self.on_wake = None      # called with ("stop" | "hush" | "say", rest)
         self._dir = tempfile.mkdtemp(prefix="connor-")
         threading.Thread(target=self._keyboard, daemon=True).start()
         threading.Thread(target=self._capture, daemon=True).start()
         threading.Thread(target=self._transcriber, daemon=True).start()
+        threading.Thread(target=self._wake_transcriber, daemon=True).start()
 
     def _keyboard(self):
         while True:
@@ -43,17 +84,35 @@ class Inputs:
                 line = input()
             except (EOFError, OSError):
                 return
+            if self._watching.is_set() and TYPED_STOP.match(line) and self.on_wake:
+                self.on_wake("stop", "")
+                continue
             self.q.put(("typed", line, None))
+
+    def watch(self, on):
+        """Listen only for Connor's name (while it talks or the agent works)."""
+        (self._watching.set if on else self._watching.clear)()
+
+    def inject(self, text):
+        """Queue something the user said in watch mode as their next message."""
+        self.q.put(("said", text, None))
 
     def _heard(self):
         ui.status.start("hearing you")
 
     def _capture(self):
         seg = listen.Segmenter(on_start=self._heard)
+        wseg = listen.Segmenter(silence=0.7)      # commands are short: answer them quickly
         while True:
             mic = listen.open_mic()
             was_on, gen = False, self._gen
             for frame in listen.read_frames(mic.stdout):
+                if self._watching.is_set() and not self._listening.is_set():
+                    pcm = wseg.feed(frame)
+                    if pcm:
+                        self._wake_phrases.put(pcm)
+                elif wseg.phrase is not None:
+                    wseg.reset()
                 if not self._listening.is_set() or gen != self._gen:
                     seg.reset()                   # _stop_listening already cleared the indicator
                     self._hearing = False
@@ -90,6 +149,20 @@ class Inputs:
                 ui.status.stop()
             if text and gen == self._gen:
                 self.q.put(("voice", text, gen))
+
+    def _wake_transcriber(self):
+        n = 0
+        while True:
+            pcm = self._wake_phrases.get()
+            if not self._watching.is_set() or self._listening.is_set():
+                continue
+            n += 1
+            path = os.path.join(self._dir, f"wake{n % 4}.wav")
+            listen.write_wav(path, pcm)
+            text = listen.transcribe(path)
+            cmd = wake_command(text) if text else None
+            if cmd and not is_echo(text, speech.speaking_text) and self.on_wake:
+                self.on_wake(*cmd)
 
     def _stop_listening(self):
         with self._lock:
@@ -136,6 +209,8 @@ class Inputs:
                 kind, text, gen = self.q.get(timeout=0.1)
             except queue.Empty:
                 continue
+            if kind == "said":
+                return "voice", text
             if kind == "typed":
                 speech.stop()
                 if text.strip():
@@ -150,6 +225,9 @@ class Inputs:
                 print(f"{YEL}● {hint}{RST}", flush=True)
                 shown = True
             kind, text, gen = self.q.get()
+            if kind == "said":
+                self._stop_listening()
+                return "voice", text
             if kind == "voice" and gen != self._gen:
                 continue
             if kind == "typed" and not text.strip():

@@ -37,6 +37,9 @@ def _level(value):
 
 MIN_LEVEL = _level(os.environ.get("CONNOR_THRESHOLD", "1%"))     # never treat quieter sound as voice
 
+# Hesitations the user says before getting to the point ("eh… mmm, revisá esto").
+FILLERS = re.compile(r"^(?:\s*(?:e+h+|e+m+|m+h*|a+h+|u+h*m+|hmm+|este(?=,)|o sea(?=,))\b[\s,.…]*)+", re.I)
+
 # Whisper hallucinates these on silence or noise.
 JUNK = re.compile(r"^\W*(\[.*\]|\(.*\)|gracias\.?|thank you\.?|subt[ií]tulos.*|amara.*|you\.?|\.+)\W*$", re.I)
 
@@ -74,8 +77,9 @@ def rms(frame):
 class Segmenter:
     """Feed 30 ms frames; get back a phrase's PCM when it ends. on_start() fires when voice begins."""
 
-    def __init__(self, on_start=None):
+    def __init__(self, on_start=None, silence=None):
         self.on_start = on_start
+        self.silence = SILENCE_SECS if silence is None else silence
         self.floor = None
         self.reset()
 
@@ -111,7 +115,7 @@ class Segmenter:
             self.voiced += 1
         else:
             self.quiet += 1
-        if self.quiet < _frames(SILENCE_SECS) and len(self.phrase) < _frames(MAX_PHRASE):
+        if self.quiet < _frames(self.silence) and len(self.phrase) < _frames(MAX_PHRASE):
             return None
         keep = len(self.phrase) - self.quiet + _frames(TAIL)
         pcm, voiced = b"".join(self.phrase[:keep]), self.voiced
@@ -131,4 +135,5 @@ def transcribe(path):
     out = subprocess.run(["whisper-cli", "-m", MODEL, "-l", LANG, "-nt", "-np", "-f", path],
                          capture_output=True, text=True).stdout
     text = " ".join(line.strip() for line in out.splitlines() if line.strip())
-    return "" if JUNK.match(text) else text
+    text = FILLERS.sub("", text).strip()
+    return "" if not text or JUNK.match(text) else text[0].upper() + text[1:]

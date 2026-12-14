@@ -4,7 +4,11 @@ from .. import ui
 
 VOICE_PROMPT = ("The user is talking to you by voice and your replies are read aloud. "
                 "Answer in short spoken prose: no tables, no long lists, no code blocks unless asked. "
-                "Mention file paths only when needed. The transcription may have errors; infer intent.")
+                "Mention file paths only when needed. The transcription may have errors; infer intent. "
+                "Sound like a person in a conversation, not a document: warm and colloquial, in the user's "
+                "own language and dialect (Rioplatense Spanish if they speak it: vos, dale, mirá). Now and then, "
+                "where it fits naturally, use a spoken interjection (mmm, bueno, ajá, uh, ok) and write … for "
+                "a short thinking pause; never in every sentence, never forced.")
 
 DIM, CYAN, RST = "\033[2m", "\033[36m", "\033[0m"
 
@@ -37,6 +41,10 @@ class Agent:
 
     def switch(self, session_id):
         raise NotImplementedError
+
+    def interrupt(self):
+        """Stop the turn in progress. Returns False if this agent cannot be stopped mid-turn."""
+        return False
 
     def close(self):
         pass

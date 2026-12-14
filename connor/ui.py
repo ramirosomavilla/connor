@@ -96,6 +96,7 @@ class Turn:
         self.tools = {}         # tool_use_id -> (label, start)
         self.steps = 0
         self.errors = 0
+        self.stopped = False
         status.start("thinking")
 
     def _rel(self, path):
@@ -180,7 +181,10 @@ class Turn:
             parts.append(f"{self.steps} step{'s' if self.steps != 1 else ''}")
         if self.errors:
             parts.append(f"{self.errors} failed")
-        status.print(f"{DIM}— done · {' · '.join(parts)}{RST}")
+        if self.stopped:
+            status.print(f"{RED}⏹ stopped{RST} {DIM}· {' · '.join(parts)}{RST}")
+        else:
+            status.print(f"{DIM}— done · {' · '.join(parts)}{RST}")
 
 
 def _first_line(content):
