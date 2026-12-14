@@ -27,11 +27,29 @@ connor -a gemini            # Gemini CLI
 connor --command "ollama run llama3"   # any CLI: phrase on stdin, reply on stdout
 connor -c                   # continue the last session in this folder
 connor -r <session-id>      # resume a session
+connor -r "pricing refactor"  # Claude: resume the past session that best matches a topic
 connor --yolo               # let the agent run tools without asking
+connor sessions [keywords]  # list past Claude Code sessions (best matches, or the most recent)
 ```
 
-Say **"pause"** to stop listening until Enter, **"stop listening"** to quit. On exit it prints the
+You can **type at any time** too: paste a command or a link and press Enter (a multi-line paste is
+one message). Typing while a reply is read aloud cuts the reading; an empty Enter just cuts it.
+Say **"pause"** to stop the mic until Enter, **"stop listening"** to quit. On exit it prints the
 command that reopens the same session in the agent's own UI.
+
+While the agent works, the terminal shows a live status line (current step and elapsed time), one
+line per finished action (✓ or ✗ with the error), and a summary when the turn ends. Out loud, Connor
+says a short "let me check" as soon as it has heard you and reads the one-line progress notes Claude
+writes between steps; the final reply waits until they end.
+
+With Claude Code:
+
+- **Permission prompts** are asked aloud and printed: answer **yes**, **no** or **always**, by voice
+  or keyboard. Anything else counts as a no and is passed to Claude as your reason ("no, show me
+  the diff first"). "Always" saves the rule Claude Code suggests, like its own "don't ask again".
+- **Switch sessions by voice**: "let's go back to the session where we talked about X". Claude
+  finds it with `connor sessions`, Connor reopens it in the folder it ran in, and Claude recaps
+  where you left off.
 
 | Agent | How the session is kept |
 |---|---|
@@ -66,6 +84,7 @@ current reading. State lives in `~/.local/state/connor/sessions/<session_id>`.
 | `CONNOR_TTS` | macOS `say`, else `espeak-ng` | any TTS command that reads text on stdin |
 | `CONNOR_VOICE_ES` / `_EN` | `Paulina` / `Samantha` | macOS voices, picked by detected language |
 | `CONNOR_RATE` | `200` | words per minute |
+| `CONNOR_ALLOW_SLEEP` | | `1` lets the computer sleep or lock while Connor runs (by default it stays awake: `caffeinate` on macOS, `systemd-inhibit` on Linux) |
 
 ## Privacy
 

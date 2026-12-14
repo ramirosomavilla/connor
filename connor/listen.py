@@ -13,10 +13,11 @@ MODEL = os.environ.get("CONNOR_MODEL", DEFAULT_MODEL)
 JUNK = re.compile(r"^\W*(\[.*\]|\(.*\)|gracias\.?|thank you\.?|subt[ií]tulos.*|amara.*|you\.?|\.+)\W*$", re.I)
 
 
-def record(path):
-    """Start recording on voice, stop after SILENCE_SECS of silence."""
-    subprocess.run(["rec", "-q", "-V1", "-c", "1", "-r", "16000", "-b", "16", path,
-                    "silence", "1", "0.15", THRESHOLD, "1", SILENCE_SECS, THRESHOLD], check=False)
+def start_recording(path):
+    """Record one phrase: starts on voice, exits after SILENCE_SECS of silence. Returns the process."""
+    return subprocess.Popen(["rec", "-q", "-V1", "-c", "1", "-r", "16000", "-b", "16", path,
+                             "silence", "1", "0.15", THRESHOLD, "1", SILENCE_SECS, THRESHOLD],
+                            stdin=subprocess.DEVNULL)
 
 
 def transcribe(path):

@@ -2,20 +2,58 @@
 
 Listens on the mic, cuts each phrase after a pause, transcribes it locally (whisper.cpp),
 sends it to the agent in the current folder, reads the reply aloud, and listens again.
-Say "pausa"/"pause" to stop listening until Enter; "terminar"/"stop listening" to quit.
+You can also type (or paste commands and links) at any time. Say "pausa"/"pause" to stop the mic
+until Enter; "terminar"/"stop listening" to quit. Claude Code's permission prompts are asked aloud:
+answer yes, no or always, by voice or keyboard. Ask it to go back to an earlier session by topic.
 """
 import argparse
 import os
 import re
 import sys
-import tempfile
 
-from . import bootstrap, listen, speech
+from . import awake, bootstrap, listen, speech, ui
+from .inputs import Inputs
 from .agents import AGENTS, CommandAgent
 
-BOLD, DIM, YEL, RST = "\033[1m", "\033[2m", "\033[33m", "\033[0m"
+BOLD, DIM, RED, RST = "\033[1m", "\033[2m", "\033[31m", "\033[0m"
 QUIT = r"(terminar|terminá|salir|chau \w+|stop listening|goodbye|exit)"
 PAUSE = r"(pausa|pausá|pausar|pause)"
+
+
+YES = r"(s[ií]|sip|dale|ok|okay|okey|yes|yeah|yep|y|sure|go ahead|adelante|hacelo|hazlo|permitir|permit[ií]|aprob\w*|allow)"
+ALWAYS = r"\b(siempre|always)\b"
+NO = r"(no|nop|nope|n|deny|neg\w*|cancel\w*|par[aá])"
+
+ASK = {"es": ("Claude quiere usar {tool}: {what}. ¿Lo permito? Decí sí, no, o siempre.",
+              "Claude quiere usar {tool}. ¿Lo permito? Decí sí, no, o siempre."),
+       "en": ("Claude wants to use {tool}: {what}. Allow it? Say yes, no, or always.",
+              "Claude wants to use {tool}. Allow it? Say yes, no, or always.")}
+
+
+def permission_prompt(inputs, lang):
+    """Ask the user (voice or keyboard) whether Claude may run a tool."""
+    def handler(req):
+        tool = req.get("display_name") or req.get("tool_name") or "a tool"
+        inp = req.get("input") or {}
+        detail = inp.get("command") or inp.get("file_path") or inp.get("url") or inp.get("pattern") or ""
+        what = req.get("description") or inp.get("description") or ""
+        ui.status.print(f"\n{RED}? Claude wants to use {tool}{RST} {detail}\n  {DIM}{what}{RST}\n"
+              f"  {BOLD}yes / no / always{RST} — say it or type it; anything else is passed to Claude as a no")
+        with_what, bare = ASK[lang[0]]
+        proc = speech.speak(with_what.format(tool=tool, what=what) if what else bare.format(tool=tool))
+        kind, text = inputs.next(after=proc)
+        if kind == "voice":
+            print(f"{BOLD}you:{RST} {text}")
+        said = text.lower().strip(" .!?¡¿")
+        note = f"The user did not allow it and said: {text}"
+        if re.match(NO + r"\b", said):
+            return "deny", None if re.fullmatch(NO, said) else note
+        if re.search(ALWAYS, said):
+            return "always", None
+        if re.match(YES + r"\b", said):
+            return "allow", None
+        return "deny", note
+    return handler
 
 
 def converse(args):
@@ -31,25 +69,38 @@ def converse(args):
             sys.exit(f"`{cls.binary}` is not on PATH")
         agent = cls(**opts)
 
-    wav = os.path.join(tempfile.mkdtemp(prefix="connor-"), "utt.wav")
-    print(f"{BOLD}connor{RST} · {command or args.agent} · {os.getcwd()}\n"
-          f"Talk whenever you want. \"pause\" to pause, \"stop listening\" to quit, Ctrl+C to cut.\n")
+    awake.keep_awake()
+    inputs = Inputs()
+    lang = ["es" if listen.LANG == "es" else "en"]       # language of the last thing the user said
+    agent.permission_handler = permission_prompt(inputs, lang)
+    voice = speech.Speaker()
+    agent.on_narration = voice.aside
+    print(f"{BOLD}connor{RST} · {command or args.agent} · {getattr(agent, 'cwd', os.getcwd())}\n"
+          f"Talk or type whenever you want. \"pause\" to pause the mic, \"stop listening\" to quit, Ctrl+C to cut.\n")
+    reading = None
     try:
         while True:
-            print(f"{YEL}● listening…{RST}", end="\r", flush=True)
-            listen.record(wav)
-            print(" " * 30, end="\r")
-            text = listen.transcribe(wav)
-            if not text:
-                continue
-            print(f"{BOLD}you:{RST} {text}")
+            kind, text = inputs.next(after=reading)
+            reading = None
+            if kind == "voice":
+                print(f"{BOLD}you:{RST} {text}")
+            lang[0] = speech.language(text)
             said = text.lower().strip(" .!?¡¿")
             if re.fullmatch(QUIT, said):
                 break
             if re.fullmatch(PAUSE, said):
-                input(f"{DIM}paused — Enter to resume{RST}")
+                inputs.pause()
                 continue
-            speech.speak(agent.ask(text), wait=True)
+            if kind == "voice":
+                voice.ack(lang[0])
+            reply = agent.ask(text)
+            if agent.switch_to:
+                voice.reply(reply, wait=True)
+                target = agent.switch_to
+                ui.status.print(f"{DIM}↪ switching to session {target}…{RST}")
+                reply = agent.switch(target)
+                ui.status.print(f"{DIM}↪ now in session {target} · {agent.cwd}{RST}")
+            reading = voice.reply(reply)
     except KeyboardInterrupt:
         pass
     finally:
@@ -58,6 +109,8 @@ def converse(args):
         hint = agent.resume_hint()
         if hint:
             print(f"\n{DIM}session saved — continue it with: {hint}{RST}")
+        sys.stdout.flush()
+        os._exit(0)     # the keyboard thread is blocked reading stdin; don't wait for it
 
 
 def main():
@@ -66,17 +119,21 @@ def main():
         return hooks.main(sys.argv[2] if len(sys.argv) > 2 else "")
     if len(sys.argv) > 1 and sys.argv[1] in ("setup", "update"):
         return getattr(bootstrap, sys.argv[1])()
+    if len(sys.argv) > 1 and sys.argv[1] == "sessions":
+        from . import sessions
+        return sessions.main(sys.argv[2:])
     if len(sys.argv) > 1 and sys.argv[1] == "say":
         return speech.speak(" ".join(sys.argv[2:]) or sys.stdin.read(), wait=True)
 
     ap = argparse.ArgumentParser(prog="connor", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter,
                                  epilog="other commands: `connor setup`, `connor update`, `connor say <text>`, "
+                                        "`connor sessions [keywords]` (find a past Claude Code session), "
                                         "`connor hook prompt|stop` (Claude Code speaker mode)")
     ap.add_argument("-a", "--agent", choices=sorted(AGENTS), default=os.environ.get("CONNOR_AGENT", "claude"))
     ap.add_argument("--command", help="any CLI that reads the phrase on stdin and prints the reply")
     ap.add_argument("-c", "--continue", dest="cont", action="store_true", help="continue the last session here")
-    ap.add_argument("-r", "--resume", help="resume a session id")
+    ap.add_argument("-r", "--resume", help="resume a session: its id, or (Claude) a topic to search for")
     ap.add_argument("--yolo", action="store_true", help="let the agent run tools without asking")
     converse(ap.parse_args())
 
