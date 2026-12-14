@@ -5,7 +5,10 @@ from .base import VOICE_PROMPT, Agent
 
 
 class CodexAgent(Agent):
-    """OpenAI Codex CLI: one `codex exec --json` per turn, chained with `codex exec resume <thread>`."""
+    """OpenAI Codex CLI: one `codex exec --json` per turn, chained with `codex exec resume <thread>`.
+
+    An agent message followed by anything else is narration, printed when that next item arrives; the
+    last one is the reply, returned for Connor to show and say."""
 
     binary = "codex"
 
@@ -33,9 +36,11 @@ class CodexAgent(Agent):
             item = ev.get("item") or {}
             if ev.get("type") == "item.completed":
                 if item.get("type") == "agent_message":
-                    reply = item.get("text", "")
                     self.show_text(reply)
+                    reply = item.get("text", "")
                 elif item.get("type") == "command_execution":
+                    self.show_text(reply)
+                    reply = ""
                     self.show_tool("shell", item.get("command", ""))
         p.wait()
         return reply

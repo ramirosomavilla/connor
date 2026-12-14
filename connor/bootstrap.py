@@ -1,11 +1,11 @@
-"""First-run setup: check the tools Connor needs and download the speech-to-text model."""
+"""First-run setup: check the tools Connor needs, download the speech-to-text models and fetch its face."""
 import os
 import shutil
 import subprocess
 import sys
 import urllib.request
 
-from . import listen
+from . import listen, mascot
 
 MODEL_URL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/" + os.path.basename(listen.DEFAULT_MODEL)
 APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -45,29 +45,35 @@ def download_model():
 
 
 VAD_URL = "https://huggingface.co/ggml-org/whisper-vad/resolve/main/" + os.path.basename(listen.VAD_MODEL)
+WAKE_URL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/" + os.path.basename(listen.WAKE_MODEL)
 
 
-def download_vad():
-    """The small voice-detector model (~1 MB). Optional: without it whisper may invent text from noise."""
-    if os.path.exists(listen.VAD_MODEL):
+def download_optional(url, path, what):
+    """A model Connor can run without (it falls back to the large one, or to no voice detector)."""
+    if os.path.exists(path):
         return
     try:
-        os.makedirs(os.path.dirname(listen.VAD_MODEL), exist_ok=True)
-        urllib.request.urlretrieve(VAD_URL, listen.VAD_MODEL + ".part")
-        os.replace(listen.VAD_MODEL + ".part", listen.VAD_MODEL)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        urllib.request.urlretrieve(url, path + ".part")
+        os.replace(path + ".part", path)
     except Exception as e:
-        print(f"connor: voice-detector download failed ({e}); continuing without it", file=sys.stderr)
+        print(f"connor: {what} download failed ({e}); continuing without it", file=sys.stderr)
 
 
 def ensure_ready():
-    """Exit with an install hint unless the tools and the model are present."""
+    """Exit with an install hint unless the tools and the model are present; fetch what is optional."""
     missing = missing_tools()
     if missing:
         sys.exit(f"connor: missing {', '.join(missing)}. Install everything with:\n"
                  f"  curl -fsSL {INSTALL_URL} | sh")
     if not download_model():
         sys.exit(1)
-    download_vad()
+    # Without the voice detector whisper may invent text from noise.
+    download_optional(VAD_URL, listen.VAD_MODEL, "voice-detector")
+    if not os.path.exists(listen.WAKE_MODEL):
+        print("connor: downloading the small model that listens for its name (~190 MB, once)")
+        download_optional(WAKE_URL, listen.WAKE_MODEL, "small model")
+    mascot.ensure()             # Connor's face: the GitHub avatar, fetched once (~1 s) and cached
 
 
 def setup():

@@ -1,7 +1,7 @@
 """Claude Code hooks for "speaker mode": read replies aloud in chats where you turn it on.
 
   connor hook prompt   UserPromptSubmit: stops speech; toggles speaker mode for the session
-  connor hook stop     Stop: reads the last reply aloud if the session has speaker mode on
+  connor hook stop     Stop: reads the last reply's spoken summary aloud if the session has speaker mode on
 
 On:  /speak-on, "speaker mode", "modo speaker", "voice on", "activá la voz"
 Off: /speak-off, "speaker mode off", "apagá el modo speaker", "voice off", "apagá la voz"
@@ -12,7 +12,7 @@ import re
 import sys
 import time
 
-from . import speech
+from . import reply, speech
 
 STATE = os.path.expanduser(os.environ.get("CONNOR_STATE", "~/.local/state/connor/sessions"))
 
@@ -36,7 +36,7 @@ def _flag(session):
 
 
 def on_prompt():
-    speech.stop()
+    speech.stop_all()
     payload = _read()
     session, prompt = payload.get("session_id"), (payload.get("prompt") or "").lower()
     if not session:
@@ -56,7 +56,8 @@ def on_prompt():
     elif re.search(ON, prompt):
         open(_flag(session), "w").close()
         msg = ("Reading replies aloud is now ON for this session (text-to-speech hook). "
-               "Keep replies speakable: short, prose over tables.")
+               "Only the first two sentences of the first plain-prose paragraph are read: open each reply "
+               "with one that answers the question.")
     else:
         return
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": msg}}))
@@ -91,7 +92,7 @@ def on_stop():
     text = payload.get("last_assistant_message") or ""
     if not text and payload.get("transcript_path"):
         text = _last_reply(payload["transcript_path"]) or ""
-    speech.speak(text)
+    speech.speak_detached(reply.split(text).spoken)     # no pointer: the user is looking at the reply
 
 
 def main(event):

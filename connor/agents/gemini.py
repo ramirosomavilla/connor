@@ -29,5 +29,4 @@ class GeminiAgent(Agent):
             reply = json.loads(out).get("response", "")
         except ValueError:
             reply = out
-        self.show_text(reply)
         return reply

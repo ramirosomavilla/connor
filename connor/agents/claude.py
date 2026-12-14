@@ -6,6 +6,7 @@ import threading
 import uuid
 
 from .. import sessions, ui
+from ..reply import SAY_TAG
 from .base import VOICE_PROMPT, Agent
 
 APP_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -13,8 +14,8 @@ SESSIONS_CMD = "python3 -m connor sessions"
 SWITCH = re.compile(r"^\s*CONNOR_RESUME[:\s]+([0-9a-f-]{36})\s*$", re.M | re.I)
 
 PROMPT = VOICE_PROMPT + (
-    " When a task takes several steps, write one short sentence before each group of tool calls saying "
-    "what you are about to do (\"Let me look at the config.\"); it is read aloud as progress."
+    " When a task takes several steps, write one short plain sentence (no <say>) before each group of "
+    "tool calls saying what you are about to do (\"Let me look at the config.\"); it is read aloud as progress."
     " If the user asks to go back to, resume or switch to another Claude Code session (an earlier "
     f"conversation), find it by running `{SESSIONS_CMD} <topic keywords>`: it lists past sessions with "
     "id, date, folder, title, first and last prompt (run it with no keywords for the most recent ones; "
@@ -30,6 +31,8 @@ class ClaudeAgent(Agent):
     """Claude Code: one persistent `claude -p` process speaking stream-json.
 
     Tool permission prompts arrive as stdio control requests and go to permission_handler.
+    Text is only known to be narration once a tool call follows it; then it is printed and read aloud.
+    The final reply is returned raw (with its <say> tag) for Connor to split, show and say.
     """
 
     binary = "claude"
@@ -94,7 +97,7 @@ class ClaudeAgent(Agent):
         self.interrupted = False
         self._send({"type": "user", "message": {"role": "user", "content": text}})
         turn = ui.Turn(self.cwd)
-        pending = None          # text not yet followed by a tool call: narration, or the final reply
+        pending = ""            # text not yet followed by a tool call: narration, or the final reply
         try:
             for line in self.p.stdout:
                 try:
@@ -104,22 +107,18 @@ class ClaudeAgent(Agent):
                 self.session = ev.get("session_id") or self.session
                 kind = ev.get("type")
                 if kind == "control_request":
-                    with ui.status.hold():
-                        self._control(ev)
+                    self._control(ev)
                 elif kind == "assistant":
                     for block in ev["message"].get("content", []):
                         if block.get("type") == "text":
-                            said = SWITCH.sub("", block["text"]).strip()
-                            if said:
-                                turn.text(said)
-                                pending = said
+                            pending = f"{pending}\n\n{block['text']}".strip()
                         elif block.get("type") == "tool_use":
-                            if pending and self.on_narration:
-                                self.on_narration(pending)
-                            pending = None
+                            note = SAY_TAG.sub("", SWITCH.sub("", pending)).strip()
+                            turn.text(note, raw=pending)
+                            if note and self.on_narration:
+                                self.on_narration(note)
+                            pending = ""
                             turn.tool_start(block.get("id"), block["name"], block.get("input"))
-                        elif block.get("type") == "thinking":
-                            ui.status.set("thinking")
                 elif kind == "user":
                     content = (ev.get("message") or {}).get("content")
                     for block in content if isinstance(content, list) else []:
@@ -128,8 +127,12 @@ class ClaudeAgent(Agent):
                 elif kind == "result":
                     if self.interrupted:
                         turn.stopped = True
+                        cut = SAY_TAG.sub("", SWITCH.sub("", pending)).strip()
+                        if cut or pending:
+                            ui.dock.log(f"{ui.DIM}{cut}{ui.RST}" if cut else None,
+                                        ui.claude_text(pending) if pending else None)
                         return ""
-                    reply = ev.get("result") or ""
+                    reply = ev.get("result") or pending
                     m = SWITCH.search(reply)
                     if m:
                         self.switch_to = m.group(1)

@@ -1,0 +1,51 @@
+{
+  "manifestVersion": 2,
+  "id": "connor",
+  "name": "Connor",
+  "version": "0.1.0",
+  "description": "See every running Connor voice session, choose which one has the mic, set its reply speed and jump to its terminal.",
+  "engines": {
+    "orca": ">=1.4.300"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "connor",
+        "title": "Connor",
+        "icon": "agent",
+        "entry": "src/panel.tsx",
+        "ui": "components"
+      }
+    ],
+    "commands": [
+      {
+        "id": "connor.nextMic",
+        "title": "Connor: pasar el micrófono al siguiente"
+      },
+      {
+        "id": "connor.muteAll",
+        "title": "Connor: silenciar todos"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "connor-mic",
+        "text": "Connor",
+        "icon": "agent",
+        "tooltip": "Qué Connor tiene el micrófono. Clic: pasarlo al siguiente.",
+        "command": "connor.nextMic"
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "workspace:write"
+    }
+  ]
+}

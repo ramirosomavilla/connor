@@ -12,6 +12,4 @@ class CommandAgent(Agent):
         self.cmd = shlex.split(command)
 
     def ask(self, text):
-        reply = subprocess.run(self.cmd, input=text, capture_output=True, text=True).stdout
-        self.show_text(reply)
-        return reply
+        return subprocess.run(self.cmd, input=text, capture_output=True, text=True).stdout

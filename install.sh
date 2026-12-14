@@ -42,9 +42,10 @@ case "$(uname -s)" in
       rm -rf "$DATA/whisper.cpp"
       git clone -q --depth 1 https://github.com/ggml-org/whisper.cpp "$DATA/whisper.cpp"
       cmake -S "$DATA/whisper.cpp" -B "$DATA/whisper.cpp/build" -DCMAKE_BUILD_TYPE=Release >/dev/null
-      cmake --build "$DATA/whisper.cpp/build" -j --config Release --target whisper-cli >/dev/null
+      cmake --build "$DATA/whisper.cpp/build" -j --config Release --target whisper-cli whisper-server >/dev/null
       mkdir -p "$BIN"
       ln -sf "$DATA/whisper.cpp/build/bin/whisper-cli" "$BIN/whisper-cli"
+      ln -sf "$DATA/whisper.cpp/build/bin/whisper-server" "$BIN/whisper-server"
     fi
     ;;
   *) die "unsupported OS: $(uname -s)" ;;
