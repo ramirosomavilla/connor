@@ -32,6 +32,11 @@ def stop():
 
 
 speaking_text = ""        # what Connor is saying right now (lets the mic tell its own echo from the user)
+_current = None
+
+
+def is_talking():
+    return _current is not None and _current.poll() is None
 _voices = {}
 
 
@@ -86,7 +91,8 @@ def speak(text, wait=False):
     if cmd[0] == "say":                                   # "…" becomes a real pause, like a person
         text = re.sub(r"\s*(…|\.\.\.)\s*", " [[slnc 350]] ", text)
     stop()
-    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+    global _current
+    proc = _current = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
                             stderr=subprocess.DEVNULL, start_new_session=not wait)
     proc.stdin.write(text.encode("utf-8"))
     proc.stdin.close()

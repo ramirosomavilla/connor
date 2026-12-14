@@ -20,12 +20,16 @@ FRAME_BYTES = RATE * FRAME_MS // 1000 * 2          # 16-bit mono
 SILENCE_SECS = float(os.environ.get("CONNOR_SILENCE", "1.5"))   # pause that ends a phrase
 PRE_ROLL = 0.6
 TAIL = 0.5
-MIN_SPEECH = 0.25                                   # shorter blips (clicks, a cough) are ignored
+MIN_SPEECH = 0.4                                    # shorter blips (clicks, a cough) are ignored
 MAX_PHRASE = 120
 RATIO = float(os.environ.get("CONNOR_SENSITIVITY_RATIO", "3"))   # voice = this many times the noise floor
 LANG = os.environ.get("CONNOR_LANG", "auto")
 DEFAULT_MODEL = os.path.expanduser("~/.local/share/connor/models/ggml-large-v3-turbo-q5_0.bin")
 MODEL = os.environ.get("CONNOR_MODEL", DEFAULT_MODEL)
+# Silero voice detector for whisper.cpp: without it whisper invents whole sentences from noise
+# ("Thank you.", "Allah'a emanet olun").
+VAD_MODEL = os.path.join(os.path.dirname(DEFAULT_MODEL), "ggml-silero-v5.1.2.bin")
+LANGS = ("es", "en")      # the languages the user speaks; anything else whisper detects is a misheard guess
 
 
 def _level(value):
@@ -41,7 +45,8 @@ MIN_LEVEL = _level(os.environ.get("CONNOR_THRESHOLD", "1%"))     # never treat q
 FILLERS = re.compile(r"^(?:\s*(?:e+h+|e+m+|m+h*|a+h+|u+h*m+|hmm+|este(?=,)|o sea(?=,))\b[\s,.…]*)+", re.I)
 
 # Whisper hallucinates these on silence or noise.
-JUNK = re.compile(r"^\W*(\[.*\]|\(.*\)|gracias\.?|thank you\.?|subt[ií]tulos.*|amara.*|you\.?|\.+)\W*$", re.I)
+JUNK = re.compile(r"^\W*(\[.*\]|\(.*\)|gracias\.?|thank you\.?|thanks for watching.*|subt[ií]tulos.*|amara.*|"
+                  r"you\.?|\.+|allah.*emanet.*)\W*$", re.I)
 
 
 def _frames(secs):
@@ -94,7 +99,7 @@ class Segmenter:
     def feed(self, frame):
         level = rms(frame)
         if self.floor is None:
-            self.floor = level
+            self.floor = MIN_LEVEL / RATIO      # assume a quiet room until quiet frames say otherwise
         thr = self.threshold()
         if self.phrase is None:
             self.pre.append(frame)
@@ -131,9 +136,30 @@ def write_wav(path, pcm):
         w.writeframes(pcm)
 
 
-def transcribe(path):
-    out = subprocess.run(["whisper-cli", "-m", MODEL, "-l", LANG, "-nt", "-np", "-f", path],
-                         capture_output=True, text=True).stdout
-    text = " ".join(line.strip() for line in out.splitlines() if line.strip())
+fallback_lang = "es"      # language of the conversation so far; cli keeps it updated
+FOREIGN_SCRIPT = re.compile(r"[\u0370-\u03ff\u0400-\u04ff\u0590-\u06ff\u0900-\u0dff\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]")
+DETECTED = re.compile(r"auto-detected language: (\w+)")
+
+
+def _whisper(path, lang, prompt):
+    """(text, detected language or None)."""
+    cmd = ["whisper-cli", "-m", MODEL, "-l", lang, "-nt", "-sns", "-f", path]    # logs (with the detected
+                                                                                  # language) go to stderr
+    if os.path.exists(VAD_MODEL):
+        cmd += ["--vad", "-vm", VAD_MODEL]
+    if prompt:
+        cmd += ["--prompt", prompt]
+    run = subprocess.run(cmd, capture_output=True, text=True)
+    text = " ".join(line.strip() for line in run.stdout.splitlines() if line.strip())
+    m = DETECTED.search(run.stderr)
+    return text, m.group(1) if m else None
+
+
+def transcribe(path, prompt=None):
+    text, detected = _whisper(path, LANG, prompt)
+    # Short phrases fool the language guess ("siempre" came back as "Сембре", noise as Turkish):
+    # anything but Spanish or English is transcribed again in the conversation's language.
+    if LANG == "auto" and text and ((detected and detected not in LANGS) or FOREIGN_SCRIPT.search(text)):
+        text, _ = _whisper(path, fallback_lang, prompt)
     text = FILLERS.sub("", text).strip()
     return "" if not text or JUNK.match(text) else text[0].upper() + text[1:]

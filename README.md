@@ -28,7 +28,7 @@ connor --command "ollama run llama3"   # any CLI: phrase on stdin, reply on stdo
 connor -c                   # continue the last session in this folder
 connor -r <session-id>      # resume a session
 connor -r "pricing refactor"  # Claude: resume the past session that best matches a topic
-connor --yolo               # let the agent run tools without asking
+connor --ask                # ask before each sensitive action (default: the agent runs tools freely)
 connor sessions [keywords]  # list past Claude Code sessions (best matches, or the most recent)
 ```
 
@@ -45,19 +45,21 @@ writes between steps; the final reply waits until they end.
 **Interrupt by name.** While Connor talks or the agent works, the mic only listens for its name:
 "Connor" makes it stop talking and listen; "Connor, stop" / "Connor, pará" also stops what the
 agent is doing (like Esc in Claude Code; the session stays open), and typing `stop` does the same;
-"Connor, <anything else>" stops the talking and takes the rest as your next message. Connor's own
+"Connor, <anything else>" stops the talking and takes the rest as your next message. While Connor
+is talking, a bare "pará" / "basta" / "stop" works too. Connor's own
 voice is told apart from yours by comparing what the mic hears with what it is saying, but
 headphones make this far more reliable.
 
 **Sounds like a person.** Acks and "still on it" lines come with interjections and real pauses
-("Mmm… dale, dejame ver"), the agent is asked to talk colloquially in your language and dialect,
+("Mmm… dale, dejame ver"), the agent is asked to talk colloquially in your language (Spanish in Cordobés, from Córdoba, Argentina),
 and your own hesitations ("eh… mmm,") are dropped from the transcript. Connor picks the best
 installed voice (Premium, then Enhanced): download one in System Settings → Accessibility →
 Spoken Content → System Voice → Manage Voices for a much more natural sound.
 
 With Claude Code:
 
-- **Permission prompts** are asked aloud and printed: answer **yes**, **no** or **always**, by voice
+- **Permission prompts** (only with `--ask` or `CONNOR_ASK=1`; by default Claude runs in
+  bypass-permissions mode) are asked aloud and printed: answer **yes**, **no** or **always**, by voice
   or keyboard. Anything else counts as a no and is passed to Claude as your reason ("no, show me
   the diff first"). "Always" saves the rule Claude Code suggests, like its own "don't ask again".
 - **Switch sessions by voice**: "let's go back to the session where we talked about X". Claude

@@ -25,7 +25,7 @@ PAUSE = r"(pausa|pausá|pausar|pause)"
 
 
 YES = r"(s[ií]|sip|dale|ok|okay|okey|yes|yeah|yep|y|sure|go ahead|adelante|hacelo|hazlo|permitir|permit[ií]|aprob\w*|allow)"
-ALWAYS = r"\b(siempre|always)\b"
+ALWAYS = r"(siempre|always)"
 NO = r"(no|nop|nope|n|deny|neg\w*|cancel\w*|par[aá])"
 
 ASK = {"es": ("Claude quiere usar {tool}: {what}. ¿Lo permito? Decí sí, no, o siempre.",
@@ -133,6 +133,7 @@ def converse(args):
             if kind == "voice":
                 print(f"{BOLD}you:{RST} {text}")
             lang[0] = speech.language(text)
+            listen.fallback_lang = lang[0]
             said = text.lower().strip(" .!?¡¿")
             if re.fullmatch(QUIT, said):
                 break
@@ -186,8 +187,12 @@ def main():
     ap.add_argument("--command", help="any CLI that reads the phrase on stdin and prints the reply")
     ap.add_argument("-c", "--continue", dest="cont", action="store_true", help="continue the last session here")
     ap.add_argument("-r", "--resume", help="resume a session: its id, or (Claude) a topic to search for")
-    ap.add_argument("--yolo", action="store_true", help="let the agent run tools without asking")
-    converse(ap.parse_args())
+    ap.add_argument("--ask", action="store_true",
+                    help="ask before each sensitive action (by default the agent runs tools without asking)")
+    ap.add_argument("--yolo", action="store_true", help=argparse.SUPPRESS)     # the default now; kept for old scripts
+    args = ap.parse_args()
+    args.yolo = not args.ask and os.environ.get("CONNOR_ASK") != "1"
+    converse(args)
 
 
 if __name__ == "__main__":

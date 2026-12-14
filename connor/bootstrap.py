@@ -44,6 +44,21 @@ def download_model():
     return True
 
 
+VAD_URL = "https://huggingface.co/ggml-org/whisper-vad/resolve/main/" + os.path.basename(listen.VAD_MODEL)
+
+
+def download_vad():
+    """The small voice-detector model (~1 MB). Optional: without it whisper may invent text from noise."""
+    if os.path.exists(listen.VAD_MODEL):
+        return
+    try:
+        os.makedirs(os.path.dirname(listen.VAD_MODEL), exist_ok=True)
+        urllib.request.urlretrieve(VAD_URL, listen.VAD_MODEL + ".part")
+        os.replace(listen.VAD_MODEL + ".part", listen.VAD_MODEL)
+    except Exception as e:
+        print(f"connor: voice-detector download failed ({e}); continuing without it", file=sys.stderr)
+
+
 def ensure_ready():
     """Exit with an install hint unless the tools and the model are present."""
     missing = missing_tools()
@@ -52,6 +67,7 @@ def ensure_ready():
                  f"  curl -fsSL {INSTALL_URL} | sh")
     if not download_model():
         sys.exit(1)
+    download_vad()
 
 
 def setup():

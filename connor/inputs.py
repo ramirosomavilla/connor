@@ -8,9 +8,11 @@ reply is being read aloud cuts the reading; an empty Enter just cuts it.
 
 While Connor talks or the agent works, the mic is in watch mode: only phrases that call Connor by
 name count ("Connor" -> stop talking and listen; "Connor, pará" -> also stop the agent's turn;
-"Connor, <something>" -> stop talking and take <something> as the next message). Phrases that
-match what Connor itself is saying are its own echo and are ignored.
+"Connor, <something>" -> stop talking and take <something> as the next message). Connor's own voice
+from the speakers never leaves a pause, so watch mode does not wait for one: it transcribes
+overlapping 2 s windows of audio and looks for the name in each.
 """
+import collections
 import re
 import os
 import queue
@@ -34,10 +36,18 @@ HUSH = re.compile(r"^(call[aá]te|silencio|esper[aá]|escuch[aá]me|wait|hold on
 TYPED_STOP = re.compile(r"^\s*(/stop|stop|par[aá]|fren[aá])\s*$", re.I)
 
 
-def wake_command(text):
-    """('stop' | 'hush' | 'say', rest) if the phrase calls Connor by name, else None."""
+BARE_STOP = re.compile(r"^(?:(par[aá]|fren[aá]|basta|stop|alto|cort[aá])[\s,.!¡]*){1,3}$", re.I)
+
+
+def wake_command(text, spoken=""):
+    """('stop' | 'hush' | 'say', rest) if the phrase calls Connor by name, else None. While Connor is
+    talking (`spoken`), a phrase that is only "pará" / "basta" / "stop" also counts, unless Connor
+    itself is saying that word."""
     m = WAKE.search(text)
     if not m:
+        bare = BARE_STOP.match(text.strip())
+        if bare and spoken and not re.search(rf"\b{re.escape(bare.group(1))}\b", spoken, re.I):
+            return "stop", ""
         return None
     rest = text[m.end():].strip(" ,.!?¡¿…:;-").strip()
     if not rest or HUSH.match(rest):
@@ -47,16 +57,14 @@ def wake_command(text):
     return "say", rest[0].upper() + rest[1:]
 
 
-def _words(text):
-    return [w for w in re.findall(r"\w+", text.lower()) if len(w) > 2]
+def accept_wake(cmd, spoken):
+    """Connor's own voice says its name only if its text does: then only an explicit command counts."""
+    if not WAKE.search(spoken or ""):
+        return True
+    return cmd[0] == "stop"
 
 
-def is_echo(heard, spoken):
-    """True if most of what the mic heard is in what Connor is saying (its own voice)."""
-    heard_words, spoken_words = _words(heard), set(_words(spoken))
-    if not heard_words or not spoken_words:
-        return False
-    return sum(w in spoken_words for w in heard_words) / len(heard_words) >= 0.6
+WINDOW, STEP = 2.0, 1.0      # watch-mode windows: length and hop, in seconds
 
 
 class Inputs:
@@ -70,7 +78,8 @@ class Inputs:
         self._pending = 0        # phrases heard but not transcribed yet
         self._hearing = False    # a phrase is being recorded right now
         self._watching = threading.Event()   # Connor talks or the agent works: listen for its name only
-        self._wake_phrases = queue.Queue()
+        self._wake_phrases = queue.Queue(maxsize=1)   # only the newest window matters
+        self._last_wake = 0.0
         self.on_wake = None      # called with ("stop" | "hush" | "say", rest)
         self._dir = tempfile.mkdtemp(prefix="connor-")
         threading.Thread(target=self._keyboard, daemon=True).start()
@@ -102,17 +111,23 @@ class Inputs:
 
     def _capture(self):
         seg = listen.Segmenter(on_start=self._heard)
-        wseg = listen.Segmenter(silence=0.7)      # commands are short: answer them quickly
+        window = collections.deque(maxlen=int(WINDOW * 1000 / listen.FRAME_MS))
+        hop = int(STEP * 1000 / listen.FRAME_MS)
+        since = 0
         while True:
             mic = listen.open_mic()
             was_on, gen = False, self._gen
             for frame in listen.read_frames(mic.stdout):
                 if self._watching.is_set() and not self._listening.is_set():
-                    pcm = wseg.feed(frame)
-                    if pcm:
-                        self._wake_phrases.put(pcm)
-                elif wseg.phrase is not None:
-                    wseg.reset()
+                    window.append(frame)
+                    since += 1
+                    if since >= hop and len(window) == window.maxlen:
+                        since = 0
+                        if sum(listen.rms(f) > listen.MIN_LEVEL for f in window) >= 8:   # someone is talking
+                            self._offer_window(b"".join(window))
+                else:
+                    window.clear()
+                    since = 0
                 if not self._listening.is_set() or gen != self._gen:
                     seg.reset()                   # _stop_listening already cleared the indicator
                     self._hearing = False
@@ -150,6 +165,16 @@ class Inputs:
             if text and gen == self._gen:
                 self.q.put(("voice", text, gen))
 
+    def _offer_window(self, pcm):
+        try:
+            self._wake_phrases.put_nowait(pcm)
+        except queue.Full:                    # whisper is still on an older window: replace it
+            try:
+                self._wake_phrases.get_nowait()
+            except queue.Empty:
+                pass
+            self._wake_phrases.put_nowait(pcm)
+
     def _wake_transcriber(self):
         n = 0
         while True:
@@ -159,10 +184,15 @@ class Inputs:
             n += 1
             path = os.path.join(self._dir, f"wake{n % 4}.wav")
             listen.write_wav(path, pcm)
-            text = listen.transcribe(path)
-            cmd = wake_command(text) if text else None
-            if cmd and not is_echo(text, speech.speaking_text) and self.on_wake:
-                self.on_wake(*cmd)
+            text = listen.transcribe(path, prompt="Connor")
+            talking = speech.speaking_text if speech.is_talking() else ""
+            cmd = wake_command(text, talking) if text else None
+            if not cmd or not accept_wake(cmd, speech.speaking_text) or not self.on_wake:
+                continue
+            if time.time() - self._last_wake < 2.5:      # overlapping windows hear it twice
+                continue
+            self._last_wake = time.time()
+            self.on_wake(*cmd)
 
     def _stop_listening(self):
         with self._lock:
