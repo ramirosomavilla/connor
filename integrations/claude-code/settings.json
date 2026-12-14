@@ -1,0 +1,10 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      { "hooks": [{ "type": "command", "command": "agent-voice hook prompt 2>/dev/null || true", "timeout": 5 }] }
+    ],
+    "Stop": [
+      { "hooks": [{ "type": "command", "command": "agent-voice hook stop 2>/dev/null || true", "timeout": 10 }] }
+    ]
+  }
+}

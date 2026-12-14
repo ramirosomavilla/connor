@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-voice"
+version = "0.1.0"
+description = "Talk to Claude Code, Codex, Gemini CLI or any agent hands-free: local speech-to-text, replies read aloud."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+dependencies = []
+
+[project.scripts]
+agent-voice = "agent_voice.cli:main"
+
+[tool.setuptools]
+packages = ["agent_voice", "agent_voice.agents"]
