@@ -10,14 +10,13 @@ prompt on stdin and prints a reply.
 ## Install
 
 ```sh
-brew install sox whisper-cpp          # Linux: apt install sox espeak-ng, build whisper.cpp
-pipx install git+https://github.com/ramirosomavilla/connor
-
-# speech-to-text model (~550 MB, multilingual)
-mkdir -p ~/.local/share/connor/models
-curl -L -o ~/.local/share/connor/models/ggml-large-v3-turbo-q5_0.bin \
-  https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin
+curl -fsSL https://raw.githubusercontent.com/ramirosomavilla/connor/main/install.sh | sh
 ```
+
+macOS (with Homebrew) or Linux (apt, dnf or pacman), Python 3.9+. It installs sox and whisper.cpp
+(plus espeak-ng on Linux), puts the `connor` command in `~/.local/bin`, and downloads the
+speech-to-text model (~550 MB, multilingual). Rerun it, or run `connor update`, to update.
+On macOS, allow your terminal to use the microphone the first time.
 
 ## Use
 

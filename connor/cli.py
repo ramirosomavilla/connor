@@ -7,11 +7,10 @@ Say "pausa"/"pause" to stop listening until Enter; "terminar"/"stop listening" t
 import argparse
 import os
 import re
-import shutil
 import sys
 import tempfile
 
-from . import listen, speech
+from . import bootstrap, listen, speech
 from .agents import AGENTS, CommandAgent
 
 BOLD, DIM, YEL, RST = "\033[1m", "\033[2m", "\033[33m", "\033[0m"
@@ -20,11 +19,7 @@ PAUSE = r"(pausa|pausá|pausar|pause)"
 
 
 def converse(args):
-    missing = [t for t in ("rec", "whisper-cli") if not shutil.which(t)]
-    if missing:
-        sys.exit(f"missing {', '.join(missing)}: install sox and whisper-cpp (see README)")
-    if not os.path.exists(listen.MODEL):
-        sys.exit(f"missing whisper model: {listen.MODEL} (see README, or set CONNOR_MODEL)")
+    bootstrap.ensure_ready()
 
     opts = dict(resume=args.resume, cont=args.cont, yolo=args.yolo)
     command = args.command or os.environ.get("CONNOR_COMMAND")
@@ -69,12 +64,14 @@ def main():
     if len(sys.argv) > 1 and sys.argv[1] == "hook":
         from . import hooks
         return hooks.main(sys.argv[2] if len(sys.argv) > 2 else "")
+    if len(sys.argv) > 1 and sys.argv[1] in ("setup", "update"):
+        return getattr(bootstrap, sys.argv[1])()
     if len(sys.argv) > 1 and sys.argv[1] == "say":
         return speech.speak(" ".join(sys.argv[2:]) or sys.stdin.read(), wait=True)
 
     ap = argparse.ArgumentParser(prog="connor", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter,
-                                 epilog="other commands: `connor say <text>`, "
+                                 epilog="other commands: `connor setup`, `connor update`, `connor say <text>`, "
                                         "`connor hook prompt|stop` (Claude Code speaker mode)")
     ap.add_argument("-a", "--agent", choices=sorted(AGENTS), default=os.environ.get("CONNOR_AGENT", "claude"))
     ap.add_argument("--command", help="any CLI that reads the phrase on stdin and prints the reply")
