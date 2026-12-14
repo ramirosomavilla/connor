@@ -1,7 +1,7 @@
 """Claude Code hooks for "speaker mode": read replies aloud in chats where you turn it on.
 
-  agent-voice hook prompt   UserPromptSubmit: stops speech; toggles speaker mode for the session
-  agent-voice hook stop     Stop: reads the last reply aloud if the session has speaker mode on
+  connor hook prompt   UserPromptSubmit: stops speech; toggles speaker mode for the session
+  connor hook stop     Stop: reads the last reply aloud if the session has speaker mode on
 
 On:  /speak-on, "speaker mode", "modo speaker", "voice on", "activá la voz"
 Off: /speak-off, "speaker mode off", "apagá el modo speaker", "voice off", "apagá la voz"
@@ -14,7 +14,7 @@ import time
 
 from . import speech
 
-STATE = os.path.expanduser(os.environ.get("AGENT_VOICE_STATE", "~/.local/state/agent-voice/sessions"))
+STATE = os.path.expanduser(os.environ.get("CONNOR_STATE", "~/.local/state/connor/sessions"))
 
 OFF = (r"/speak-off\b|\bvo(z|ice)\s+off\b|\bspeaker\s+mode\s+off\b|\bmodo\s+speaker\s+off\b"
        r"|\b(desactiv\w*|apag\w*)\s+(la\s+)?voz\b"

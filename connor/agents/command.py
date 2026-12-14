@@ -5,7 +5,7 @@ from .base import Agent
 
 
 class CommandAgent(Agent):
-    """Any CLI: AGENT_VOICE_COMMAND gets each phrase on stdin and prints the reply. Stateless."""
+    """Any CLI: CONNOR_COMMAND gets each phrase on stdin and prints the reply. Stateless."""
 
     def __init__(self, command, **kw):
         super().__init__(**kw)

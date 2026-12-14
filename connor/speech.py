@@ -32,13 +32,13 @@ def stop():
 
 
 def _command(lang):
-    """TTS command that reads text on stdin. AGENT_VOICE_TTS overrides it (e.g. "piper ...")."""
-    custom = os.environ.get("AGENT_VOICE_TTS")
+    """TTS command that reads text on stdin. CONNOR_TTS overrides it (e.g. "piper ...")."""
+    custom = os.environ.get("CONNOR_TTS")
     if custom:
         return custom.split()
-    rate = os.environ.get("AGENT_VOICE_RATE", "200")
+    rate = os.environ.get("CONNOR_RATE", "200")
     if sys.platform == "darwin" and shutil.which("say"):
-        voice = os.environ.get(f"AGENT_VOICE_VOICE_{lang.upper()}", {"es": "Paulina", "en": "Samantha"}[lang])
+        voice = os.environ.get(f"CONNOR_VOICE_{lang.upper()}", {"es": "Paulina", "en": "Samantha"}[lang])
         return ["say", "-v", voice, "-r", rate]
     for exe in ("espeak-ng", "espeak"):
         if shutil.which(exe):
@@ -52,7 +52,7 @@ def speak(text, wait=False):
         return
     cmd = _command(language(text))
     if not cmd:
-        print("agent-voice: no TTS engine found (install espeak-ng or set AGENT_VOICE_TTS)", file=sys.stderr)
+        print("connor: no TTS engine found (install espeak-ng or set CONNOR_TTS)", file=sys.stderr)
         return
     stop()
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,

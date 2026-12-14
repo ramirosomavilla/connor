@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "ralphi-coworker"
+name = "connor"
 version = "0.1.0"
 description = "Talk to Claude Code, Codex, Gemini CLI or any agent hands-free: local speech-to-text, replies read aloud."
 readme = "README.md"
@@ -12,7 +12,7 @@ requires-python = ">=3.9"
 dependencies = []
 
 [project.scripts]
-agent-voice = "agent_voice.cli:main"
+connor = "connor.cli:main"
 
 [tool.setuptools]
-packages = ["agent_voice", "agent_voice.agents"]
+packages = ["connor", "connor.agents"]

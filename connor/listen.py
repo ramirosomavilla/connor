@@ -3,11 +3,11 @@ import os
 import re
 import subprocess
 
-SILENCE_SECS = os.environ.get("AGENT_VOICE_SILENCE", "1.5")   # pause that ends a phrase
-THRESHOLD = os.environ.get("AGENT_VOICE_THRESHOLD", "3%")     # mic level that counts as voice
-LANG = os.environ.get("AGENT_VOICE_LANG", "auto")
-DEFAULT_MODEL = os.path.expanduser("~/.local/share/agent-voice/models/ggml-large-v3-turbo-q5_0.bin")
-MODEL = os.environ.get("AGENT_VOICE_MODEL", DEFAULT_MODEL)
+SILENCE_SECS = os.environ.get("CONNOR_SILENCE", "1.5")   # pause that ends a phrase
+THRESHOLD = os.environ.get("CONNOR_THRESHOLD", "3%")     # mic level that counts as voice
+LANG = os.environ.get("CONNOR_LANG", "auto")
+DEFAULT_MODEL = os.path.expanduser("~/.local/share/connor/models/ggml-large-v3-turbo-q5_0.bin")
+MODEL = os.environ.get("CONNOR_MODEL", DEFAULT_MODEL)
 
 # Whisper hallucinates these on silence or noise.
 JUNK = re.compile(r"^\W*(\[.*\]|\(.*\)|gracias\.?|thank you\.?|subt[ií]tulos.*|amara.*|you\.?|\.+)\W*$", re.I)
