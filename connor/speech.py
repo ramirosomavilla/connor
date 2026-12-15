@@ -493,13 +493,6 @@ def stop():
         _current.stop()
 
 
-def stop_all():
-    """Also stop speech started by other processes (speaker-mode hooks)."""
-    stop()
-    for proc in ("say", "espeak-ng", "espeak"):
-        subprocess.run(["pkill", "-x", proc], stderr=subprocess.DEVNULL)
-
-
 def speak(text, wait=False):
     """Read text aloud. Returns the Playback (None if nothing to say, or if another Connor has the mic:
     then the text is only on screen); waits for it if wait=True."""
@@ -517,18 +510,6 @@ def speak(text, wait=False):
     if wait:
         proc.wait()
     return proc
-
-
-def speak_detached(text):
-    """Read text aloud in a TTS process that outlives this one (speaker-mode hooks exit right away)."""
-    text = to_speakable(text or "")
-    cmd = _command(language(text)) if text else None
-    if not cmd:
-        return
-    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
-                            stderr=subprocess.DEVNULL, start_new_session=True)
-    proc.stdin.write((_for_say(text) if cmd[0] == "say" else text).encode("utf-8"))
-    proc.stdin.close()
 
 
 # Said when a turn runs long with nothing spoken, so the silence does not feel dead.

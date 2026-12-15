@@ -4,15 +4,13 @@ The agent is asked (VOICE_PROMPT) to open its final reply with <say>…</say> an
 reads better than it sounds after it, as markdown. The spoken part is read whole: the user wants all of
 it, and capping it cut answers short. Agents that ignore
 the protocol or never got it (Codex/Gemini after their first turn, --command, a resumed session) are
-read whole too, minus code and tables. Speaker-mode hooks ask for the short summary instead (the first
-sentences of the first prose paragraph): there the user is looking at the reply.
+read whole too, minus code and tables.
 """
 import re
 
 SAY = re.compile(r"<say>(.*?)(?:</say>|\n\s*\n|\Z)", re.S | re.I)    # unclosed: ends at a blank line
 SAY_TAG = re.compile(r"</?say>", re.I)
-MAX_WORDS = 45                 # ~15 s of speech at 195 wpm: the fallback summary of a reply with no <say>
-SENTENCE = re.compile(r"(?<=[.!?…])\s+(?=[¿¡\"“(]?[A-ZÁÉÍÓÚÑ0-9])")
+MAX_WORDS = 45                 # ~15 s of speech at 195 wpm: plain prose this short is not shown again
 # Lines that are not prose: headings, list items, tables, fences, quotes, indented code.
 NOT_PROSE = re.compile(r"^\s*(#|[-*+•]\s|\d+[.)]\s|\||```|~~~|>)|^    ")
 # The spoken part already points at the detail or offers more: Connor adds nothing.
@@ -36,42 +34,22 @@ class Reply:
         return f"Reply(spoken={self.spoken!r}, said={len(self.said)} chars, detail={len(self.detail)} chars)"
 
 
-def split(text, whole=True):
-    """whole=False: a reply with no <say> gets the short summary instead of being read in full."""
+def split(text):
     text = (text or "").strip()
     m = SAY.search(text)
     if m:
         said = " ".join(m.group(1).split())
         detail = SAY_TAG.sub("", text[:m.start()] + text[m.end():]).strip()
         return Reply(said, said, detail)
-    return _fallback(SAY_TAG.sub("", text), whole)
+    return _fallback(SAY_TAG.sub("", text))
 
 
-def _fallback(text, whole=True):
+def _fallback(text):
     blocks = [b.strip() for b in re.split(r"\n\s*\n", text) if b.strip()]
     prose = next((b for b in blocks if not any(NOT_PROSE.match(l) for l in b.splitlines())), "")
     if prose == text and len(text.split()) <= MAX_WORDS:
         return Reply(text, text, "")               # already short spoken prose: nothing to show
-    if whole:
-        return Reply(text, "", text, whole=True)   # the speech layer drops code, tables and markup
-    return Reply(cap(" ".join(prose.split()), sentences=2), "", text)
-
-
-def cap(spoken, sentences=3):
-    """The first sentences of `spoken` that fit MAX_WORDS. A closing offer or pointer ("¿querés que te
-    cuente cómo?") is always kept; a single endless sentence is cut at MAX_WORDS words."""
-    parts = [p for p in SENTENCE.split(" ".join(spoken.split())) if p]
-    head = []
-    for s in parts:
-        if head and (len(head) >= sentences or len(" ".join(head + [s]).split()) > MAX_WORDS):
-            break
-        head.append(s)
-    if len(head) < len(parts) and POINTS.search(parts[-1]):
-        head.append(parts[-1])
-    words = " ".join(head).split()
-    if len(words) > MAX_WORDS + 15:
-        return " ".join(words[:MAX_WORDS]).rstrip(",;:") + "…"
-    return " ".join(head)
+    return Reply(text, "", text, whole=True)       # the speech layer drops code, tables and markup
 
 
 def to_say(reply, lang, pick):

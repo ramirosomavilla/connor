@@ -162,17 +162,6 @@ Connor takes the mic. Name windows are only transcribed while Connor talks or th
 only when the window holds voice louder than the room's noise: an idle, paused or quiet Connor runs
 no whisper at all.
 
-## Speaker mode for Claude Code
-
-If you type (or use Claude Code's built-in dictation) and only want the replies read aloud, install
-the hooks: merge `integrations/claude-code/settings.json` into `~/.claude/settings.json` and copy
-`integrations/claude-code/commands/*.md` to `~/.claude/commands/`.
-
-Speaker mode is **off by default and per conversation**. Turn it on with `/speak-on` or by saying
-"speaker mode" / "voice on"; off with `/speak-off` or "voice off". Sending a new message stops the
-current reading. Only a summary is read: the first two sentences of the reply's first plain paragraph
-(you are looking at the rest). State lives in `~/.local/state/connor/sessions/<session_id>`.
-
 ## Configuration
 
 | Variable | Default | |

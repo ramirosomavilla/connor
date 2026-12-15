@@ -258,9 +258,6 @@ def converse(args):
 def main():
     if len(sys.argv) > 1 and sys.argv[1] in instances.COMMANDS:
         return sys.exit(instances.main(sys.argv[1:]))
-    if len(sys.argv) > 1 and sys.argv[1] == "hook":
-        from . import hooks
-        return hooks.main(sys.argv[2] if len(sys.argv) > 2 else "")
     if len(sys.argv) > 1 and sys.argv[1] in ("setup", "update"):
         return getattr(bootstrap, sys.argv[1])()
     if len(sys.argv) > 1 and sys.argv[1] == "sessions":
@@ -274,8 +271,7 @@ def main():
                                  epilog="other commands: `connor setup`, `connor update`, `connor say <text>`, "
                                         "`connor sessions [keywords]` (find a past Claude Code session), "
                                         "`connor instances`, `connor focus <pid|session|project>`, "
-                                        "`connor speed <0.5|1|1.5> [<pid>]` (several Connors at once), "
-                                        "`connor hook prompt|stop` (Claude Code speaker mode)")
+                                        "`connor speed <0.5|1|1.5> [<pid>]` (several Connors at once)")
     ap.add_argument("-a", "--agent", choices=sorted(AGENTS), default=os.environ.get("CONNOR_AGENT", "claude"))
     ap.add_argument("--command", help="any CLI that reads the phrase on stdin and prints the reply")
     ap.add_argument("-c", "--continue", dest="cont", action="store_true", help="continue the last session here")
