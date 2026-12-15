@@ -52,6 +52,8 @@ class ClaudeAgent(Agent):
                "--verbose", "--append-system-prompt", PROMPT,
                "--allowedTools", f"Bash({SESSIONS_CMD} *)"]
         cmd += ["--permission-mode", "bypassPermissions"] if self.yolo else ["--permission-prompt-tool", "stdio"]
+        # A resumed session may not take the appended system prompt: the first turn repeats it.
+        self._remind = bool(self.session or self.cont)
         if self.session:
             cmd += ["--resume", self.session]
         elif self.cont:
@@ -95,6 +97,8 @@ class ClaudeAgent(Agent):
 
     def ask(self, text):
         self.interrupted = False
+        if self._remind:
+            text, self._remind = f"{text}\n\n[Connor] {PROMPT}", False
         self._send({"type": "user", "message": {"role": "user", "content": text}})
         turn = ui.Turn(self.cwd)
         pending = ""            # text not yet followed by a tool call: narration, or the final reply

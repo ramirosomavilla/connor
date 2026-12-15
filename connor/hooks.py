@@ -92,7 +92,7 @@ def on_stop():
     text = payload.get("last_assistant_message") or ""
     if not text and payload.get("transcript_path"):
         text = _last_reply(payload["transcript_path"]) or ""
-    speech.speak_detached(reply.split(text).spoken)     # no pointer: the user is looking at the reply
+    speech.speak_detached(reply.split(text, whole=False).spoken)     # no pointer: the user is looking at the reply
 
 
 def main(event):

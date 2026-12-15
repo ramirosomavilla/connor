@@ -1,6 +1,6 @@
 // Reads and changes Connor's registry on disk, with the same rules as connor/instances.py:
 //   <stateDir>/instances/<pid>.json   one file per running Connor, refreshed every few seconds
-//   <stateDir>/control.json           { active_pid, speed: { default, "<pid>": n }, updated }
+//   <stateDir>/control.json           { active_pid, speed: { default, last, "<pid>": n }, updated }
 // Writes are atomic (temp file + rename) so Connor never reads half a file.
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -136,8 +136,10 @@ export function setSpeed(speed: number, pid?: number, stateDir = defaultStateDir
   }
   const live = new Set(snapshot(stateDir).instances.map((r) => String(r.pid)))
   changeControl(stateDir, (c) => {
-    const speeds: Record<string, number> = pid === undefined ? { default: speed } : { ...c.speed, [String(pid)]: speed }
-    c.speed = Object.fromEntries(Object.entries(speeds).filter(([k]) => k === 'default' || live.has(k)))
+    // `last` is what a Connor started later (a restart) inherits
+    const speeds: Record<string, number> =
+      pid === undefined ? { default: speed } : { ...c.speed, [String(pid)]: speed, last: speed }
+    c.speed = Object.fromEntries(Object.entries(speeds).filter(([k]) => k === 'default' || k === 'last' || live.has(k)))
   })
 }
 

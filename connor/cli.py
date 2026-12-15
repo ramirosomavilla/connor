@@ -224,8 +224,6 @@ def converse(args):
             if re.fullmatch(PAUSE, said):
                 inputs.pause()
                 continue
-            if kind == "voice":
-                voice.ack(lang[0])
             ui.presence.busy, ui.presence.since = True, time.time()
             try:
                 answer = agent.ask(text)

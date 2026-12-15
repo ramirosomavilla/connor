@@ -1,17 +1,17 @@
 """Split an agent reply into what Connor says and what it shows.
 
 The agent is asked (VOICE_PROMPT) to open its final reply with <say>…</say> and to put everything that
-reads better than it sounds after it, as markdown. A prompt alone does not hold the length (a 101-word
-<say> came back in tests, ~30 s of speech), so the spoken part is also capped here. Agents that ignore
-the protocol or never got it (Codex/Gemini after their first turn, --command, speaker-mode hooks) still
-get a short spoken summary: the first sentences of the first prose paragraph, while the whole reply
-goes to the screen.
+reads better than it sounds after it, as markdown. The spoken part is read whole: the user wants all of
+it, and capping it cut answers short. Agents that ignore
+the protocol or never got it (Codex/Gemini after their first turn, --command, a resumed session) are
+read whole too, minus code and tables. Speaker-mode hooks ask for the short summary instead (the first
+sentences of the first prose paragraph): there the user is looking at the reply.
 """
 import re
 
 SAY = re.compile(r"<say>(.*?)(?:</say>|\n\s*\n|\Z)", re.S | re.I)    # unclosed: ends at a blank line
 SAY_TAG = re.compile(r"</?say>", re.I)
-MAX_WORDS = 45                 # ~15 s of speech at 195 wpm; longer spoken parts are cut at a sentence
+MAX_WORDS = 45                 # ~15 s of speech at 195 wpm: the fallback summary of a reply with no <say>
 SENTENCE = re.compile(r"(?<=[.!?…])\s+(?=[¿¡\"“(]?[A-ZÁÉÍÓÚÑ0-9])")
 # Lines that are not prose: headings, list items, tables, fences, quotes, indented code.
 NOT_PROSE = re.compile(r"^\s*(#|[-*+•]\s|\d+[.)]\s|\||```|~~~|>)|^    ")
@@ -25,31 +25,35 @@ SHOWN = {"es": ["Te dejo el detalle en pantalla.", "El resto te lo dejo en panta
 
 
 class Reply:
-    """spoken: what to read aloud (capped). said: the agent's whole spoken part, printed as Connor's
+    """spoken: what to read aloud. said: the agent's whole spoken part, printed as Connor's
     line ('' when the reply had no spoken part of its own). detail: markdown for the screen ('' if none)."""
 
-    def __init__(self, spoken, said, detail):
+    def __init__(self, spoken, said, detail, whole=False):
         self.spoken, self.said, self.detail = spoken, said, detail
+        self.whole = whole          # spoken is the detail itself, read aloud in full
 
     def __repr__(self):
         return f"Reply(spoken={self.spoken!r}, said={len(self.said)} chars, detail={len(self.detail)} chars)"
 
 
-def split(text):
+def split(text, whole=True):
+    """whole=False: a reply with no <say> gets the short summary instead of being read in full."""
     text = (text or "").strip()
     m = SAY.search(text)
     if m:
         said = " ".join(m.group(1).split())
         detail = SAY_TAG.sub("", text[:m.start()] + text[m.end():]).strip()
-        return Reply(cap(said), said, detail)
-    return _fallback(SAY_TAG.sub("", text))
+        return Reply(said, said, detail)
+    return _fallback(SAY_TAG.sub("", text), whole)
 
 
-def _fallback(text):
+def _fallback(text, whole=True):
     blocks = [b.strip() for b in re.split(r"\n\s*\n", text) if b.strip()]
     prose = next((b for b in blocks if not any(NOT_PROSE.match(l) for l in b.splitlines())), "")
     if prose == text and len(text.split()) <= MAX_WORDS:
         return Reply(text, text, "")               # already short spoken prose: nothing to show
+    if whole:
+        return Reply(text, "", text, whole=True)   # the speech layer drops code, tables and markup
     return Reply(cap(" ".join(prose.split()), sentences=2), "", text)
 
 
@@ -72,7 +76,11 @@ def cap(spoken, sentences=3):
 
 def to_say(reply, lang, pick):
     """The text to read aloud: the spoken part, plus a pointer to the screen when there is real detail
-    (small notes are shown silently). pick(SHOWN, lang) chooses the pointer phrase."""
+    (small notes are shown silently). pick(SHOWN, lang) chooses the pointer phrase. A reply read whole
+    only points at what cannot be read: code and tables."""
+    if reply.whole:
+        unread = re.search(r"```|^\s*\|", reply.detail, re.M)
+        return f"{reply.spoken}\n\n{pick(SHOWN, lang)}" if unread else reply.spoken
     if reply.detail and _substantial(reply.detail) and not POINTS.search(reply.spoken):
         return f"{reply.spoken} {pick(SHOWN, lang)}".strip()
     return reply.spoken

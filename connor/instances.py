@@ -219,8 +219,14 @@ def register(agent="claude", session=None, cwd=None, take_mic=True):
                "project": _project(cwd), "state": "listening", "step": "", "state_since": now,
                "started": now, "updated": now, "orca": _orca_env()}
     _save()
-    if take_mic:
-        _change_control(lambda c: c.update(active_pid=os.getpid()))
+
+    def start(c):
+        speeds = c["speed"] = dict(c.get("speed") or {})
+        if "last" in speeds:                  # a restarted Connor keeps the speed last chosen for one
+            speeds[str(os.getpid())] = speeds["last"]
+        if take_mic:
+            c["active_pid"] = os.getpid()
+    _change_control(start)
     live_instances()                          # sweep files left by crashed instances
     if _beat is None:
         atexit.register(unregister)
@@ -377,9 +383,9 @@ def set_speed(value, ref=None):
         if pid is None:
             speeds = {"default": value}
         else:
-            speeds[str(pid)] = value
+            speeds[str(pid)] = speeds["last"] = value
         live = {str(r["pid"]) for r in live_instances(clean=False)}
-        c["speed"] = {k: v for k, v in speeds.items() if k == "default" or k in live}
+        c["speed"] = {k: v for k, v in speeds.items() if k in ("default", "last") or k in live}
     _change_control(change)
     return pid, value
 

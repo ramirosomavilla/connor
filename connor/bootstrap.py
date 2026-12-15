@@ -73,7 +73,7 @@ def ensure_ready():
     if not os.path.exists(listen.WAKE_MODEL):
         print("connor: downloading the small model that listens for its name (~190 MB, once)")
         download_optional(WAKE_URL, listen.WAKE_MODEL, "small model")
-    mascot.ensure()             # Connor's face: the GitHub avatar, fetched once (~1 s) and cached
+    mascot.ensure()             # with CONNOR_MASCOT=github, the avatar face: fetched once (~1 s) and cached
 
 
 def setup():

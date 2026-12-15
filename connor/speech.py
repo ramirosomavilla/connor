@@ -3,7 +3,7 @@
 With macOS `say`, Connor renders each few sentences to a 16 kHz WAV first and plays it with afplay.
 Having the exact audio it plays is what lets the mic tell Connor's own voice from the user's talking
 over it (bargein.py) and lets a paused reading resume at the word where it stopped. Rendering takes ~0.5 s whatever the length, so the next sentence renders while one plays, and
-the fixed acks and "still on it" lines are rendered once into a cache (prepare()).
+the fixed "still on it" lines are rendered once into a cache (prepare()).
 A custom CONNOR_TTS command or espeak is streamed as before: with no reference audio, only the name
 windows (inputs.py) can interrupt it.
 
@@ -190,18 +190,17 @@ def _audio(text, lang):
 
 
 def prepare():
-    """Render the acks and "still on it" lines into the cache in the background, so they start at once."""
+    """Render the "still on it" lines into the cache in the background, so they start at once."""
     if not renders():
         return
 
     def run():
         os.makedirs(CACHE, exist_ok=True)
-        for table in (ACKS, STILL):
-            for lang, phrases in table.items():
-                for phrase in phrases:
-                    for chunk in sentences(to_speakable(phrase)):
-                        if not os.path.exists(_cache_path(chunk, lang)):
-                            _render(chunk, lang, _cache_path(chunk, lang))
+        for lang, phrases in STILL.items():
+            for phrase in phrases:
+                for chunk in sentences(to_speakable(phrase)):
+                    if not os.path.exists(_cache_path(chunk, lang)):
+                        _render(chunk, lang, _cache_path(chunk, lang))
     threading.Thread(target=run, daemon=True).start()
 
 
@@ -532,10 +531,6 @@ def speak_detached(text):
     proc.stdin.close()
 
 
-ACKS = {"es": ["Mmm… dale, dejame ver.", "Ajá… a ver.", "Uh, buena. Dame un segundo.", "Ok, ok… lo miro.",
-               "Eh… dale, ya me fijo.", "A ver, a ver…", "Mirá… dejame chequear.", "Dale, dale. Un toque."],
-        "en": ["Hmm… okay, let me check.", "Uh-huh… one sec.", "Oh, good one. Give me a moment.",
-               "Okay, okay… looking.", "Right… let me see.", "Sure… give me a sec."]}
 # Said when a turn runs long with nothing spoken, so the silence does not feel dead.
 STILL = {"es": ["Mmm… sigo con esto.", "Esto tiene varias vueltas… ya casi.", "Sigo acá, dame un toque más.",
                 "Uf… un poquito más.", "Sigo, sigo…"],
@@ -544,7 +539,7 @@ STILL = {"es": ["Mmm… sigo con esto.", "Esto tiene varias vueltas… ya casi."
 
 
 class Speaker:
-    """Coordinates what Connor says during a turn: short acks and progress lines never cut each other,
+    """Coordinates what Connor says during a turn: "still on it" and progress lines never cut each other,
     and the final reply waits for them to finish."""
 
     def __init__(self):
@@ -557,9 +552,6 @@ class Speaker:
         """Say something short unless Connor is already talking."""
         if not self.busy():
             self.proc = speak(text)
-
-    def ack(self, lang):
-        self.aside(_pick(ACKS, lang))
 
     def still(self, lang):
         self.aside(_pick(STILL, lang))

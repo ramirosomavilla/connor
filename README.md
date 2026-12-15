@@ -2,7 +2,7 @@
 
 Talk to your coding agent hands-free. The `connor` command keeps the mic open, cuts each phrase when
 you pause (keeping a moment of audio before and after, so first and last words are not clipped), transcribes it **locally** with whisper.cpp, sends it to the agent running in the current
-folder, reads a short spoken answer aloud and shows the details in the terminal. Then it listens again.
+folder, reads a spoken answer aloud and shows the details in the terminal. Then it listens again.
 
 Works with **Claude Code**, **OpenAI Codex CLI**, **Gemini CLI**, or **any command** that reads a
 prompt on stdin and prints a reply.
@@ -42,9 +42,8 @@ command that reopens the same session in the agent's own UI. **Tab** (as the fir
 
 The bottom of the terminal shows whose turn it is (VOS / CONNOR), what Connor is doing (te escucho,
 transcribiendo, pensando, trabajando + current step + time, hablando, esperando tu respuesta, pausado)
-and Connor's face: your GitHub avatar as pixel art, cached in `~/.local/share/connor/mascot.json`
-(the login comes from `CONNOR_GITHUB_USER`, else `gh`, else `git config github.user`; offline, a
-drawn face), plus the project this Connor works in and the current view. When another Connor has the
+and Connor's face: a blond guy with sunglasses in pixel art (`CONNOR_MASCOT=github` uses your GitHub avatar instead,
+cached in `~/.local/share/connor/mascot.json`), plus the project this Connor works in and the current view. When another Connor has the
 mic it says so in red ("🔇 el micrófono lo tiene <project> · escribí /mic para tomarlo"). You type
 on the row below it. On terminals under 24 rows or 70 columns the dock is a
 single line with no face. Above it scroll the conversation, one line per finished action (✓ or ✗
@@ -52,9 +51,8 @@ with the error) and a summary when the turn ends. If Connor is killed and the te
 scrolling right, run `reset`. Out loud, Connor says a short "let me check" as soon as it has heard
 you and reads the one-line progress notes Claude writes between steps.
 
-**What Connor says and what it shows.** The agent opens each reply with a short spoken part inside a
-`<say>` tag and writes the rest as markdown for the screen. Connor reads only the spoken part, cut at
-a sentence to about 45 words (~15 s), and adds "te dejo el detalle en pantalla" when there is real
+**What Connor says and what it shows.** The agent opens each reply with a spoken part inside a
+`<say>` tag and writes the rest as markdown for the screen. Connor reads the whole spoken part and adds "te dejo el detalle en pantalla" when there is real
 detail (code, a table, a list, a diagram or a long text). The terminal shows the spoken part in full,
 then the detail: headings, lists, framed code (never wrapped, so a copied command is exact), tables
 drawn with boxes and fitted to the window, and clickable links. Flows and sequences come as mermaid
@@ -96,8 +94,8 @@ and some interruptions are missed (the name is still heard every second, and the
 works). Headphones, or a lower volume, make it far more reliable. While Connor is idle and listening,
 any voice the mic hears is taken as yours, including another app talking.
 
-**Sounds like a person.** Acks and "still on it" lines come with interjections and real pauses
-("Mmm… dale, dejame ver"), the agent is asked to talk colloquially in your language (Spanish in Cordobés, from Córdoba, Argentina),
+**Sounds like a person.** "Still on it" lines come with interjections and real pauses
+("Mmm… sigo con esto"), the agent is asked to talk colloquially in your language (Spanish in Cordobés, from Córdoba, Argentina),
 and your own hesitations ("eh… mmm,") are dropped from the transcript. Connor picks the best
 installed voice (Premium, then Enhanced): download one in System Settings → Accessibility →
 Spoken Content → System Voice → Manage Voices for a much more natural sound.
@@ -189,15 +187,15 @@ current reading. Only a summary is read: the first two sentences of the reply's 
 | `CONNOR_VOICE_ES` / `_EN` | best installed (Premium > Enhanced > `Paulina` / `Samantha`) | macOS voices, picked by detected language |
 | `CONNOR_RATE` | `195` | words per minute (times this Connor's speed, see `connor speed`) |
 | `CONNOR_STATE_DIR` | `~/.local/state/connor` | where running Connors register and who has the mic is kept |
-| `CONNOR_GITHUB_USER` | `gh`'s login, else `git config github.user` | GitHub user whose avatar is Connor's face |
-| `CONNOR_MASCOT` | | `0` turns the face off (the dock is one line) |
+| `CONNOR_GITHUB_USER` | `gh`'s login, else `git config github.user` | GitHub user whose avatar is the face with `CONNOR_MASCOT=github` |
+| `CONNOR_MASCOT` | | `0` turns the face off (the dock is one line); `github` uses your GitHub avatar |
 | `CONNOR_ALLOW_SLEEP` | | `1` lets the computer sleep or lock while Connor runs (by default it stays awake: `caffeinate` on macOS, `systemd-inhibit` on Linux) |
 
 ## Privacy
 
 Audio never leaves your machine: recording and transcription are local. Only the transcribed text
-goes to the agent you chose. To draw Connor's face, your GitHub avatar is downloaded from its public
-URL (`github.com/<login>.png`) once a week. Each time you talk over Connor, the decision (your voice or its echo) and
+goes to the agent you chose. With `CONNOR_MASCOT=github`, your GitHub avatar is downloaded from its
+public URL (`github.com/<login>.png`) once a week to draw Connor's face. Each time you talk over Connor, the decision (your voice or its echo) and
 the transcript are appended to `~/.local/state/connor/bargein.log`, to tune the detector.
 
 ## License

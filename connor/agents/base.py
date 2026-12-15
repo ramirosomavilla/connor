@@ -5,9 +5,9 @@ from .. import ui
 VOICE_PROMPT = (
     "The user talks to you by voice through Connor, which reads part of your reply aloud and shows the "
     "rest on screen. The transcription may have errors; infer intent.\n"
-    "Start every final reply with what Connor should SAY, inside <say>…</say>: one to three short "
-    "sentences, at most 40 words in all, of natural speech that answer the question or tell what you did "
-    "and how it went. Inside <say>: no markdown, code, paths, URLs, symbols or lists; name a file by its "
+    "Start every final reply with what Connor should SAY, inside <say>…</say>: natural speech that "
+    "answers the question or tells what you did and how it went, as long as it takes to tell the user "
+    "everything they want to hear. Inside <say>: no markdown, code, paths, URLs, symbols or lists; name a file by its "
     "plain name (\"el cli\"); round numbers.\n"
     "After </say>, write for the SCREEN, in markdown, whatever reads better than it sounds: steps, lists, "
     "code, commands, paths, tables, diffs, long explanations. Leave it empty when the spoken part says it "

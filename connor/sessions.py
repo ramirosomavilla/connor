@@ -53,7 +53,7 @@ def _scan(path):
                         continue
                     info["cwd"] = info["cwd"] or e.get("cwd")
                     if not content.startswith(("<", "[Connor]")):   # skip command wrappers and Connor's own turns
-                        info["prompts"].append(content)
+                        info["prompts"].append(content.split("\n\n[Connor]")[0])   # drop Connor's reminder
     except OSError:
         return None
     info["title"] = custom_title or ai_title

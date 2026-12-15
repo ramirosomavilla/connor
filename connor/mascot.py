@@ -1,11 +1,11 @@
-"""Connor's face: the user's GitHub avatar as half-block pixel art (two pixels per terminal cell).
+"""Connor's face: a blond guy drawn by hand, as half-block pixel art (two pixels per terminal cell).
 
-The avatar is cropped to the face and shrunk with `sips` to BMPs parsed here (stdlib only), then kept
+CONNOR_MASCOT=github uses the user's GitHub avatar instead: it is cropped to the face and shrunk with `sips` to BMPs parsed here (stdlib only), then kept
 as small colour grids in ~/.local/share/connor/mascot.json: the first run costs ~0.8 s, later ones
 read the cache, refreshed in the background weekly or when the GitHub login changes. Offline, without
-sips or without a login, a hand-drawn face is used and not cached, so the next start tries again.
+sips or without a login, the drawn face is used and nothing is cached, so the next start tries again.
 Expressions only touch the free corners and the lower middle of the face, so they work on any avatar;
-the hand-drawn face also opens its mouth and closes its eyes. CONNOR_MASCOT=0 turns faces off.
+the drawn face also opens its mouth and dims its lenses. CONNOR_MASCOT=0 turns faces off.
 """
 import json
 import os
@@ -31,6 +31,11 @@ GREEN, CYAN, AMBER, VIOLET, RED, GREY = ((80, 200, 120), (60, 190, 230), (240, 1
 
 def enabled():
     return os.environ.get("CONNOR_MASCOT") != "0"
+
+
+def avatar():
+    """The face is the user's GitHub avatar instead of the drawn one."""
+    return os.environ.get("CONNOR_MASCOT") == "github"
 
 
 def login():
@@ -137,7 +142,7 @@ def _refresh(user=None):
 def ensure():
     """Fetch the face once (first run), or refresh a cached one in the background when it is a week old
     or the login changed. Failures are silent: the hand-drawn face is used."""
-    if not enabled():
+    if not avatar():
         return
     user, grids = _cached()
     if grids is None:
@@ -156,44 +161,44 @@ def load():
     """Connor's Face, or None when faces are turned off."""
     if not enabled():
         return None
-    _, grids = _cached()
+    _, grids = _cached() if avatar() else (None, None)
     return Face(grids) if grids else Face({n: _from_map(DRAWN[n]) for n in SIZES}, drawn=True)
 
 
-# Hand-drawn fallback, a face in a grey beanie and dark hood: G/g beanie, H hood, s skin, b brows,
-# w eye white, E pupil, N nose, m mouth.
+# The drawn face, a blond guy with a quiff, sunglasses and a half smile: Y/y hair, s skin, G lenses,
+# w their shine, m mouth, C shirt. The corners stay free for the state badges.
 DRAWN = {16: """
 ................
-.....GGGGGG.....
-...GGgGgGgGGG...
-..GgGgGgGgGgGG..
-..GGGGGGGGGGGG..
-.HHssssssssssHH.
-.HsbbssssssbbsH.
-.HswEsssssswEsH.
-HHssssssssssssHH
-HHsssssNNsssssHH
-HHHsssssssssHHHH
-HHHssmmmmmmsHHHH
-.HHHssssssssHHH.
-..HHHHssssHHHH..
-...HHHHHHHHHH...
-....HHHHHHHH....
+.......YYYYYy...
+.....YYYYYYYYy..
+...YYYYYYYYYYY..
+..YYYYYYYYYYYY..
+..YYsssssssssY..
+..Ysssssssssss..
+.GGGGGGGGGGGGGG.
+..GwGGGssGwGGG..
+..GGGGGssGGGGG..
+..ssssssssssss..
+..ssssssssssss..
+...sssssmmmms...
+....ssssssss....
+..CCCCssssCCCC..
+.CCCCCCCCCCCCC..
 """.split(), 10: """
-...GGGG...
-.GGgGgGGG.
-.GGGGGGGG.
-HssssssssH
-HwEsssswEH
-HssssssssH
-HsssNNsssH
-.HsmmmmsH.
-..HssssH..
-...HHHH...
+....YYYy..
+..YYYYYYy.
+.YYYYYYYY.
+.YssssssY.
+GGGGGGGGGG
+.GwGssGwG.
+.ssssssss.
+..sssmmms.
+..CCssCC..
+.CCCCCCC..
 """.split()}
-PALETTE = {".": None, "G": (150, 150, 150), "g": (120, 120, 120), "H": (40, 42, 48), "s": (214, 160, 130),
-           "b": (120, 80, 60), "w": (245, 245, 245), "E": (50, 40, 35), "N": (190, 135, 110), "m": (150, 70, 70),
-           "o": (90, 20, 30), "t": (160, 40, 50)}
+PALETTE = {".": None, "Y": (250, 206, 84), "y": (255, 232, 150), "s": (247, 204, 172), "G": (22, 22, 28),
+           "w": (255, 255, 255), "m": (120, 60, 60), "C": (90, 110, 250), "b": (22, 22, 28),
+           "o": (60, 20, 30), "t": (200, 80, 90)}
 
 
 def _from_map(rows):
@@ -214,8 +219,8 @@ class Face:
                 rows = [r.replace("m", "o") for r in rows]
                 y = max(i for i, r in enumerate(rows) if "o" in r)
                 rows[y + 1] = "".join("t" if a == "o" and b != "." else b for a, b in zip(rows[y], rows[y + 1]))
-            elif state == "paused":                               # eyes closed
-                rows = [r.replace("w", "b").replace("E", "b") if "E" in r else r for r in rows]
+            elif state == "paused":                               # the lenses lose their shine
+                rows = [r.replace("w", "b") for r in rows]
             return render(frame(_from_map(rows), state, tick, jaw=False))
         return render(frame(self.grids[size], state, tick))
 

@@ -71,7 +71,7 @@ CONFIRM_SILENCE = 0.6        # pause that ends an interruption
 CONFIRM_MAX = 8.0            # longest interruption kept
 FOLLOW_MAX = 30.0            # longest "Connor, <message>" recorded after a name window
 ECHO_RESUME = 0.3            # after a false barge-in, wait this long and resume the reading
-INTERRUPT_PRE_ROLL = 0.4    # audio kept from before a barge-in onset (detected 90-270 ms in)
+INTERRUPT_PRE_ROLL = 0.4    # audio kept from before a barge-in onset (detected 120-330 ms in)
 FIRE_GAP = 2.5               # seconds in which the barge-in and the overlapping windows count as one command
 WINDOW_VOICED = 8            # frames above the voice bar a name window needs to be transcribed
 MUTED_CLOSE = 10.0           # seconds without the mic before the mic stream itself is closed
@@ -126,7 +126,7 @@ def classify(text, talking, secs=speech.ECHO_SECS):
     bare = wake_command(" ".join(fresh), talking)
     if bare:
         return bare
-    if len(words) < 2 or 3 * len(fresh) <= len(words):     # a lone "De", "Ok": noise, not a sentence
+    if len(words) < 3 or 3 * len(fresh) <= len(words):     # "De", "De la", "Ok": echo or noise, not a sentence
         return "echo"
     return None
 
