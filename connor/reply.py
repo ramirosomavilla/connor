@@ -8,7 +8,8 @@ read whole too, minus code and tables.
 """
 import re
 
-SAY = re.compile(r"<say>(.*?)(?:</say>|\n\s*\n|\Z)", re.S | re.I)    # unclosed: ends at a blank line
+SAY = re.compile(r"<say>(.*?)</say>", re.S | re.I)                   # closed: paragraphs inside are kept
+SAY_OPEN = re.compile(r"<say>(.*?)(?:\n\s*\n|\Z)", re.S | re.I)       # unclosed: ends at a blank line
 SAY_TAG = re.compile(r"</?say>", re.I)
 MAX_WORDS = 45                 # ~15 s of speech at 195 wpm: plain prose this short is not shown again
 # Lines that are not prose: headings, list items, tables, fences, quotes, indented code.
@@ -36,7 +37,7 @@ class Reply:
 
 def split(text):
     text = (text or "").strip()
-    m = SAY.search(text)
+    m = SAY.search(text) or SAY_OPEN.search(text)
     if m:
         said = " ".join(m.group(1).split())
         detail = SAY_TAG.sub("", text[:m.start()] + text[m.end():]).strip()
